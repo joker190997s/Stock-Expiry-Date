@@ -3,339 +3,446 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>สรุปการเช็คสต๊อก & วันหมดอายุ (Stock Expiry Summary)</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <meta name="theme-color" content="#0e6b68" />
+  <title>สรุปการเช็คสต็อก & วันหมดอายุ (Stock Expiry Summary)</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --ink: #18262b;
+      --muted: #5d6e73;
+      --paper: #f2f5f4;
+      --surface: #ffffff;
+      --line: #dbe2e0;
+      --line-strong: #c3cecb;
+      --brand: #0e6b68;
+      --brand-ink: #0a504e;
+      --brand-tint: #e2f1ef;
+      --expired: #c42d3a;  --expired-tint: #fde9eb;  --expired-ink: #8f1d29;
+      --promo: #d4601a;    --promo-tint: #fdeadb;    --promo-ink: #8f3f0c;
+      --slow: #b08400;     --slow-tint: #fbf1cf;     --slow-ink: #6e5000;
+      --normal: #1d7a4b;   --normal-tint: #e0f3e8;   --normal-ink: #14573a;
+      --idle: #6b7b80;     --idle-tint: #e8eded;     --idle-ink: #3f4f54;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
-      font-family: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
-    }
-    .dropzone-active {
-      border-color: #2563eb !important;
-      background-color: #eff6ff !important;
-    }
-    .tabular-nums {
+      margin: 0;
+      font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--paper);
       font-variant-numeric: tabular-nums;
     }
-    .table-scroll::-webkit-scrollbar {
-      height: 8px;
-      width: 8px;
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .dim { color: #98a6aa; }
+
+    /* ---------- Top bar ---------- */
+    .topbar { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); }
+    .topbar-inner { max-width: 1360px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+    h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+    .meta b { font-weight: 500; color: var(--ink); }
+    .tag { display: inline-block; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--slow-tint); color: var(--slow-ink); }
+    .tag.live { background: var(--normal-tint); color: var(--normal-ink); }
+    .actions { display: flex; gap: 8px; align-items: center; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); font-weight: 500; white-space: nowrap; }
+    .btn:hover { background: #f1f6f5; }
+    .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-ink); }
+    .btn-icon { width: 40px; padding: 0; font-size: 20px; line-height: 1; }
+    .chev { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); opacity: .6; flex: none; }
+
+    /* ---------- Dropdown menus ---------- */
+    .menu-wrap { position: relative; }
+    .menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(24, 38, 43, .16); padding: 6px; z-index: 40; }
+    .menu > button, .menu .opt { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; background: none; border-radius: 6px; text-align: left; }
+    .menu > button:hover, .menu .opt:hover { background: var(--brand-tint); }
+    .menu .opt input { width: 18px; height: 18px; accent-color: var(--brand); }
+    .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+    .menu .danger { color: var(--expired-ink); }
+    .menu .danger:hover { background: var(--expired-tint); }
+    .menu-title { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .threshold { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 10px; }
+    .threshold input { width: 68px; min-height: 38px; text-align: center; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; }
+
+    /* ---------- Layout ---------- */
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 16px 16px 48px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; }
+
+    /* ---------- Summary ---------- */
+    .summary { display: grid; gap: 12px; margin-bottom: 16px; }
+    .progress { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    .progress:hover { border-color: var(--brand); }
+    .progress .t-label { color: var(--muted); font-weight: 500; }
+    .progress .big { font-size: 34px; font-weight: 700; line-height: 1.1; color: var(--brand-ink); }
+    .bar { height: 8px; border-radius: 6px; background: var(--idle-tint); overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; background: var(--brand); border-radius: 6px; transition: width .4s ease; }
+    .t-sub { font-size: 12.5px; color: var(--muted); }
+    .tiles-col { display: grid; gap: 10px; align-content: start; }
+    .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    .tile { grid-column: span 2; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+    .tile:nth-child(n+4) { grid-column: span 3; }
+    .tile:hover { border-color: var(--c); }
+    .tile[aria-pressed="true"] { background: var(--ct); border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+    .t-label { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--muted); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+    .t-num { font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--ci); }
+    .is-expired { --c: var(--expired); --ct: var(--expired-tint); --ci: var(--expired-ink); }
+    .is-promo   { --c: var(--promo);   --ct: var(--promo-tint);   --ci: var(--promo-ink); }
+    .is-slow    { --c: var(--slow);    --ct: var(--slow-tint);    --ci: var(--slow-ink); }
+    .is-normal  { --c: var(--normal);  --ct: var(--normal-tint);  --ci: var(--normal-ink); }
+    .is-diff    { --c: var(--brand);   --ct: var(--brand-tint);   --ci: var(--brand-ink); }
+    .dist { display: flex; gap: 2px; height: 10px; border-radius: 6px; overflow: hidden; background: var(--idle-tint); }
+    .seg { min-width: 4px; }
+    .s-expired { background: var(--expired); } .s-promo { background: var(--promo); }
+    .s-slow { background: var(--slow); } .s-normal { background: var(--normal); }
+    @media (min-width: 600px) {
+      .tiles { grid-template-columns: repeat(5, 1fr); }
+      .tile, .tile:nth-child(n+4) { grid-column: auto; }
     }
-    .table-scroll::-webkit-scrollbar-track {
-      background: #f1f5f9;
-      border-radius: 4px;
+    @media (min-width: 900px) {
+      .summary { grid-template-columns: 280px 1fr; }
+      .wrap { padding: 20px 24px 56px; }
     }
-    .table-scroll::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 4px;
+
+    /* ---------- Urgent list ---------- */
+    details.panel > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+    details.panel > summary::-webkit-details-marker { display: none; }
+    details.panel > summary small { font-weight: 400; color: var(--muted); }
+    details[open] > summary .chev { transform: rotate(225deg) translate(-2px, -2px); }
+    .urgent { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; column-gap: 16px; }
+    @media (min-width: 900px) { .urgent { grid-template-columns: 1fr 1fr; } }
+    .urgent button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+    .urgent button:hover { background: #f4f8f7; }
+    .u-main { min-width: 0; }
+    .u-name { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .u-sub { font-size: 12.5px; color: var(--muted); }
+
+    /* ---------- Badges ---------- */
+    .badge { display: inline-block; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+    .b-expired { background: var(--expired-tint); color: var(--expired-ink); }
+    .b-promo { background: var(--promo-tint); color: var(--promo-ink); }
+    .b-slow { background: var(--slow-tint); color: var(--slow-ink); }
+    .b-normal { background: var(--normal-tint); color: var(--normal-ink); }
+    .b-unchecked, .b-none { background: var(--idle-tint); color: var(--idle-ink); }
+    .chip { flex: none; padding: 1px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .c-expired { color: var(--expired-ink); } .c-promo { color: var(--promo-ink); }
+
+    /* ---------- Toolbar ---------- */
+    .toolbar { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--line); }
+    .search { position: relative; display: block; }
+    .search svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search input, .sel { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; padding: 0 12px; }
+    .search input { padding-left: 36px; }
+    select.sel { appearance: none; -webkit-appearance: none; padding-right: 30px; text-overflow: ellipsis; background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%235d6e73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; }
+    .selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .selects .vendor { grid-column: 1 / -1; }
+    .cols-menu { display: none; }
+    @media (min-width: 600px) { .selects { grid-template-columns: repeat(3, minmax(0, 1fr)); } .selects .vendor { grid-column: auto; } }
+    @media (min-width: 900px) {
+      .toolbar { grid-template-columns: minmax(220px, 1fr) auto auto; align-items: center; }
+      .selects { grid-template-columns: repeat(3, 190px); }
+      .cols-menu { display: block; }
     }
-    .table-scroll::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+
+    /* ---------- Table (desktop) ---------- */
+    .table-wrap { display: none; overflow: auto; max-height: min(72vh, 760px); }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+    th { position: sticky; top: 0; z-index: 2; padding: 10px 12px; background: #eef3f2; border-bottom: 1px solid var(--line-strong); text-align: left; font-size: 13px; font-weight: 600; color: #33454a; white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--line); background: #fff; vertical-align: top; }
+    tbody tr:hover td { background: #f4f8f7; }
+    .t-first { position: sticky; left: 0; z-index: 1; min-width: 250px; max-width: 360px; }
+    th.t-first { z-index: 3; }
+    .nowrap { white-space: nowrap; }
+    .c-center { text-align: center; }
+    .num { text-align: right; }
+    .p-name { font-weight: 600; }
+    .p-sub { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12.5px; color: var(--muted); }
+    .days-cell { display: flex; align-items: center; gap: 8px; }
+    .d-num { font-weight: 600; }
+    .diff-pos { color: var(--brand-ink); font-weight: 600; }
+    .diff-neg { color: var(--expired); font-weight: 600; }
+    @media (min-width: 768px) { .table-wrap { display: block; } .cards { display: none !important; } }
+
+    /* ---------- Cards (mobile) ---------- */
+    .cards { display: grid; gap: 0; }
+    .card { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-days { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card-exp { font-size: 12.5px; color: var(--muted); }
+    .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 8px 10px; background: var(--paper); border-radius: 8px; }
+    .kv div { min-width: 0; }
+    .kv dt { font-size: 12px; color: var(--muted); }
+    .kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--muted); }
+
+    .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+    .empty p { margin: 0 0 12px; }
+
+    .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+    .pager-ctl { display: flex; align-items: center; gap: 8px; }
+    .pager .sel { width: auto; }
+    .pager .btn { min-height: 38px; padding: 0 12px; }
+    .pager .btn:disabled { opacity: .4; cursor: default; }
+
+    /* ---------- Dialog ---------- */
+    dialog { width: min(520px, calc(100vw - 24px)); padding: 0; border: 0; border-radius: 14px; color: var(--ink); box-shadow: 0 24px 64px rgba(0, 0, 0, .28); }
+    dialog::backdrop { background: rgba(24, 38, 43, .5); }
+    .dlg { padding: 18px; }
+    .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dlg-head h2 { margin: 0; font-size: 17px; }
+    .dlg .hint { margin: 6px 0 4px; color: var(--muted); font-size: 13px; }
+    .slot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .slot.has-file { border-color: #8fcaa9; background: #f4fbf7; }
+    .slot-title { font-weight: 600; }
+    .slot-name { grid-column: 1; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+    .slot .btn { grid-column: 2; grid-row: 1 / 3; }
+    .dlg-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+
+    /* ---------- Toast & drop overlay ---------- */
+    .toast { position: fixed; left: 50%; bottom: 20px; z-index: 60; transform: translateX(-50%); max-width: min(92vw, 420px); padding: 11px 16px; border-radius: 10px; background: #18262b; color: #fff; font-weight: 500; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+    .drop-overlay { display: none; position: fixed; inset: 0; z-index: 70; align-items: center; justify-content: center; background: rgba(14, 107, 104, .88); color: #fff; font-size: 20px; font-weight: 600; pointer-events: none; }
+    body.dragging .drop-overlay { display: flex; }
+
+    @media (max-width: 600px) {
+      .topbar { position: static; }
+      .actions { width: 100%; }
+      .actions .btn-primary { flex: 1; }
     }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
   </style>
 </head>
-<body class="min-h-screen antialiased">
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all duration-200">
-    <span id="toastMsg"></span>
-  </div>
-
-  <div class="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8">
-    <header class="mb-5 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-      <div class="space-y-1.5">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-            <i data-lucide="package-check" class="h-5 w-5"></i>
-          </span>
-          <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            สรุปการเช็คสต๊อก & วันหมดอายุ
-          </h1>
-          <span id="dataModeBadge" class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
-            ตัวอย่างข้อมูล W3 · 01/12/2569
-          </span>
-        </div>
-        <div id="metaPills" class="flex flex-wrap items-center gap-2 text-xs text-slate-600"></div>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>สรุปการเช็คสต็อก & วันหมดอายุ</h1>
+        <div id="metaLine" class="meta"></div>
       </div>
+      <div class="actions">
+        <button id="btnImport" type="button" class="btn btn-primary">นำเข้าไฟล์</button>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btnLoadSample" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.99]">
-          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-          <span>โหลดข้อมูลตัวอย่าง</span>
-        </button>
-        <button id="btnClearAll" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 active:scale-[0.99]">
-          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-          <span>ล้างข้อมูล</span>
-        </button>
-        <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.99]">
-          <i data-lucide="file-text" class="h-3.5 w-3.5"></i>
-          <span>ส่งออก CSV</span>
-        </button>
-        <button id="btnExportXlsx" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99]">
-          <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>
-          <span>ส่งออก Excel (.xlsx)</span>
-        </button>
-      </div>
-    </header>
-
-    <section class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-      <div id="dropChecked" class="group relative flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-dashed border-emerald-300 bg-white p-4 transition hover:border-emerald-500 hover:bg-emerald-50/40">
-        <input id="inputChecked" type="file" accept=".xlsx,.xls" class="hidden" />
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-start gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-              <i data-lucide="check-circle-2" class="h-5 w-5"></i>
-            </div>
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">1. ไฟล์เช็คแล้ว (เช็คสต็อก_*.xlsx)</h2>
-              <p id="checkedFileInfo" class="mt-0.5 text-xs text-slate-600">
-                ลากไฟล์มาวาง หรือคลิกเพื่อเลือกไฟล์ .xlsx
-              </p>
-            </div>
+        <div class="menu-wrap">
+          <button type="button" class="btn" data-menu="exportMenu" aria-haspopup="true" aria-expanded="false">ส่งออก <span class="chev"></span></button>
+          <div id="exportMenu" class="menu" role="menu" hidden>
+            <button id="btnExportXlsx" type="button" role="menuitem">Excel (.xlsx)</button>
+            <button id="btnExportCsv" type="button" role="menuitem">CSV</button>
           </div>
-          <span class="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-            เลือกไฟล์
-          </span>
+        </div>
+
+        <div class="menu-wrap">
+          <button type="button" class="btn btn-icon" data-menu="moreMenu" aria-haspopup="true" aria-expanded="false" aria-label="เมนูเพิ่มเติม">⋯</button>
+          <div id="moreMenu" class="menu" hidden>
+            <div class="menu-title">เกณฑ์วันหมดอายุ</div>
+            <label class="threshold"><span>ควรจัดโปร ≤ (วัน)</span><input id="inputPromoDays" type="number" inputmode="numeric" min="1" max="365" value="75" /></label>
+            <label class="threshold"><span>ขายช้า ≤ (วัน)</span><input id="inputSlowDays" type="number" inputmode="numeric" min="1" max="365" value="90" /></label>
+            <hr />
+            <button id="btnLoadSample" type="button">โหลดข้อมูลตัวอย่าง</button>
+            <button id="btnClearAll" type="button" class="danger">ล้างข้อมูลทั้งหมด</button>
+          </div>
         </div>
       </div>
+    </div>
+  </header>
 
-      <div id="dropUnchecked" class="group relative flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-dashed border-amber-300 bg-white p-4 transition hover:border-amber-500 hover:bg-amber-50/40">
-        <input id="inputUnchecked" type="file" accept=".xlsx,.xls" class="hidden" />
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-start gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-              <i data-lucide="clock" class="h-5 w-5"></i>
-            </div>
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">2. ไฟล์ยังไม่เช็ค (ยังไม่เช็ค_*.xlsx)</h2>
-              <p id="uncheckedFileInfo" class="mt-0.5 text-xs text-slate-600">
-                ลากไฟล์มาวาง หรือคลิกเพื่อเลือกไฟล์ .xlsx
-              </p>
-            </div>
-          </div>
-          <span class="shrink-0 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
-            เลือกไฟล์
-          </span>
+  <main class="wrap">
+    <section class="summary" aria-label="สรุปภาพรวม">
+      <button type="button" class="progress" data-set-filter="unchecked" title="ดูรายการที่ยังไม่เช็ค">
+        <span class="t-label">ความคืบหน้าเช็คสต็อก</span>
+        <span id="kpiCheckedPct" class="big">0%</span>
+        <span class="bar"><i id="progressFill"></i></span>
+        <span id="kpiCheckedSub" class="t-sub">เช็ค 0 · ยังไม่เช็ค 0 SKU</span>
+        <span id="kpiRows" class="t-sub">0 บรรทัด</span>
+      </button>
+
+      <div class="tiles-col">
+        <div class="tiles">
+          <button type="button" class="tile is-expired" data-set-filter="expired" aria-pressed="false">
+            <span class="t-label"><i class="dot"></i>หมดอายุ</span>
+            <span id="kpiExpired" class="t-num">0</span>
+            <span id="kpiExpiredSub" class="t-sub">0 ชิ้น</span>
+          </button>
+          <button type="button" class="tile is-promo" data-set-filter="promo" aria-pressed="false">
+            <span class="t-label"><i class="dot"></i>ควรจัดโปร</span>
+            <span id="kpiPromo" class="t-num">0</span>
+            <span id="kpiPromoSub" class="t-sub">≤ 75 วัน</span>
+          </button>
+          <button type="button" class="tile is-slow" data-set-filter="slow" aria-pressed="false">
+            <span class="t-label"><i class="dot"></i>ขายช้า</span>
+            <span id="kpiSlow" class="t-num">0</span>
+            <span id="kpiSlowSub" class="t-sub">76–90 วัน</span>
+          </button>
+          <button type="button" class="tile is-normal" data-set-filter="normal" aria-pressed="false">
+            <span class="t-label"><i class="dot"></i>ปกติ</span>
+            <span id="kpiNormal" class="t-num">0</span>
+            <span id="kpiNormalSub" class="t-sub">&gt; 90 วัน</span>
+          </button>
+          <button type="button" class="tile is-diff" data-set-filter="diff" aria-pressed="false">
+            <span class="t-label"><i class="dot"></i>สต็อกไม่ตรง</span>
+            <span id="kpiDiff" class="t-num">0</span>
+            <span id="kpiDiffSub" class="t-sub">เกิน 0 · ขาด 0</span>
+          </button>
         </div>
+        <div id="distBar" class="dist" role="img" aria-label="สัดส่วนสถานะวันหมดอายุ"></div>
       </div>
     </section>
 
-    <section class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      <button type="button" data-kpi-filter="all" class="kpi-card flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow">
-        <span class="text-xs font-medium text-slate-500">รายการทั้งหมด</span>
-        <div class="mt-2 flex items-baseline gap-1.5">
-          <span id="kpiTotalRows" class="tabular-nums text-2xl font-bold text-slate-900">0</span>
-          <span class="text-xs text-slate-500">บรรทัด</span>
-        </div>
-        <span id="kpiUniqueSkus" class="mt-1 text-xs font-medium text-blue-600">0 สินค้า (SKU)</span>
-      </button>
+    <details id="urgentPanel" class="panel">
+      <summary><span>ต้องเร่งจัดการ <small>เหลือน้อยสุด 10 อันดับ</small></span><span class="chev"></span></summary>
+      <ol id="urgentList" class="urgent"></ol>
+    </details>
 
-      <button type="button" data-kpi-filter="unchecked" class="kpi-card flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-300 hover:shadow">
-        <span class="text-xs font-medium text-slate-500">ความคืบหน้าเช็คสต็อก</span>
-        <div class="mt-2 flex items-baseline gap-1.5">
-          <span id="kpiCheckedPct" class="tabular-nums text-2xl font-bold text-emerald-600">0%</span>
+    <section id="tablePanel" class="panel" aria-label="รายการสินค้า">
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input id="searchInput" type="search" placeholder="ค้นหาสินค้า บาร์โค้ด Lot" aria-label="ค้นหา" />
+        </label>
+        <div class="selects">
+          <select id="filterSelect" class="sel" aria-label="กรองตามสถานะ"></select>
+          <select id="sortSelect" class="sel" aria-label="เรียงลำดับ">
+            <option value="original">เรียง: ตามไฟล์</option>
+            <option value="days_asc">เรียง: ใกล้หมดอายุก่อน</option>
+            <option value="days_desc">เรียง: หมดอายุนานก่อน</option>
+            <option value="unchecked_first">เรียง: ยังไม่เช็คก่อน</option>
+            <option value="diff_desc">เรียง: ส่วนต่างมากสุด</option>
+            <option value="name_asc">เรียง: ชื่อ ก → ฮ</option>
+          </select>
+          <select id="vendorSelect" class="sel vendor" aria-label="กรองตาม Vendor"></select>
         </div>
-        <span id="kpiCheckedSub" class="mt-1 text-xs text-slate-600">เช็ค 0 · ยังไม่เช็ค 0</span>
-      </button>
-
-      <button type="button" data-kpi-filter="expired" class="kpi-card flex flex-col justify-between rounded-2xl border border-rose-200 bg-rose-50/50 p-4 text-left shadow-sm transition hover:border-rose-400 hover:shadow">
-        <span class="text-xs font-semibold text-rose-700">😡 หมดอายุ</span>
-        <div class="mt-2 flex items-baseline gap-1.5">
-          <span id="kpiExpired" class="tabular-nums text-2xl font-bold text-rose-700">0</span>
-          <span class="text-xs text-rose-600">Lot</span>
-        </div>
-        <span id="kpiExpiredPcs" class="mt-1 text-xs text-rose-600">0 ชิ้น</span>
-      </button>
-
-      <button type="button" data-kpi-filter="promo" class="kpi-card flex flex-col justify-between rounded-2xl border border-orange-200 bg-orange-50/50 p-4 text-left shadow-sm transition hover:border-orange-400 hover:shadow">
-        <span class="text-xs font-semibold text-orange-700">🔥 ควรจัดโปร</span>
-        <div class="mt-2 flex items-baseline gap-1.5">
-          <span id="kpiPromo" class="tabular-nums text-2xl font-bold text-orange-700">0</span>
-          <span class="text-xs text-orange-600">Lot</span>
-        </div>
-        <span id="kpiPromoSub" class="mt-1 text-xs text-orange-600">≤ 75 วัน</span>
-      </button>
-
-      <button type="button" data-kpi-filter="slow" class="kpi-card flex flex-col justify-between rounded-2xl border border-amber-200 bg-amber-50/50 p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
-        <span class="text-xs font-semibold text-amber-700">⚡ ขายช้า</span>
-        <div class="mt-2 flex items-baseline gap-1.5">
-          <span id="kpiSlow" class="tabular-nums text-2xl font-bold text-amber-700">0</span>
-          <span class="text-xs text-amber-600">Lot</span>
-        </div>
-        <span id="kpiSlowSub" class="mt-1 text-xs text-amber-600">76–90 วัน</span>
-      </button>
-
-      <button type="button" data-kpi-filter="diff" class="kpi-card flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-300 hover:shadow">
-        <span class="text-xs font-medium text-slate-500">⚠️ สต็อกไม่ตรง</span>
-        <div class="mt-2 flex items-baseline gap-1.5">
-          <span id="kpiDiff" class="tabular-nums text-2xl font-bold text-indigo-600">0</span>
-          <span class="text-xs text-slate-500">รายการ</span>
-        </div>
-        <span id="kpiDiffSub" class="mt-1 text-xs text-slate-600">เกิน 0 · ขาด 0</span>
-      </button>
-    </section>
-
-    <section class="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-sm font-bold text-slate-900">สัดส่วนสถานะวันหมดอายุ & การเช็ค</h3>
-          <span class="text-xs text-slate-500">จำนวน Lot / รายการ</span>
-        </div>
-        <div class="relative h-72">
-          <canvas id="statusChart"></canvas>
+        <div class="menu-wrap cols-menu">
+          <button type="button" class="btn" data-menu="colMenu" aria-haspopup="true" aria-expanded="false">คอลัมน์ <span class="chev"></span></button>
+          <div id="colMenu" class="menu" hidden></div>
         </div>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-sm font-bold text-slate-900">สินค้าที่ต้องเร่งจัดการ (เหลือน้อยสุด 10 อันดับ)</h3>
-          <span class="text-xs text-slate-500">วันคงเหลือเทียบวันที่เช็ค</span>
-        </div>
-        <div class="relative h-72">
-          <canvas id="urgentChart"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div class="border-b border-slate-200 p-4 sm:p-5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div id="filterTabs" class="flex flex-wrap items-center gap-1.5">
-            <button type="button" data-filter="all" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">ทั้งหมด</button>
-            <button type="button" data-filter="expired" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">😡 หมดอายุ</button>
-            <button type="button" data-filter="promo" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">🔥 ควรจัดโปร</button>
-            <button type="button" data-filter="slow" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">⚡ขายช้า⚡</button>
-            <button type="button" data-filter="normal" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">🟢 ปกติ</button>
-            <button type="button" data-filter="unchecked" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">⏳ ยังไม่เช็ค</button>
-            <button type="button" data-filter="diff" class="filter-tab rounded-xl px-3 py-1.5 text-xs font-semibold transition">⚠️ สต็อกไม่ตรง</button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="relative flex-1 sm:w-56 sm:flex-none">
-              <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"></i>
-              <input id="searchInput" type="text" placeholder="ค้นหาสินค้า, บาร์โค้ด, Lot..." class="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none" />
-            </div>
-
-            <select id="vendorSelect" class="max-w-[220px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none">
-              <option value="all">Vendor: ทั้งหมด</option>
-            </select>
-
-            <select id="sortSelect" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none">
-              <option value="original" selected>เรียง: ตามลำดับในไฟล์ .xlsx</option>
-              <option value="days_asc">เรียง: วันหมดอายุ (น้อย → มาก)</option>
-              <option value="days_desc">เรียง: วันหมดอายุ (มาก → น้อย)</option>
-              <option value="unchecked_first">เรียง: ยังไม่เช็คก่อน</option>
-              <option value="diff_desc">เรียง: ผลต่างสต็อกมากสุด</option>
-              <option value="name_asc">เรียง: ชื่อสินค้า (ก → ฮ)</option>
-            </select>
-
-            <button id="btnToggleExtraCols" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100">
-              <span>แสดงคอลัมน์ชิ้น</span>
-            </button>
-
-            <div class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
-              <span>โปร ≤</span>
-              <input id="inputPromoDays" type="number" min="1" max="365" value="75" class="w-11 rounded border border-slate-200 bg-white px-1 py-0.5 text-center text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none" />
-              <span>ขายช้า ≤</span>
-              <input id="inputSlowDays" type="number" min="1" max="365" value="90" class="w-11 rounded border border-slate-200 bg-white px-1 py-0.5 text-center text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none" />
-              <span>วัน</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="table-scroll overflow-x-auto">
-        <table class="w-full border-collapse text-left text-xs">
-          <thead class="sticky top-0 z-10 bg-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-            <tr>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">#</th>
-              <th class="min-w-[220px] border-b border-slate-200 px-3 py-3">สินค้า</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3">รหัส/บาร์โค้ด</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">คลัง</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">Lot</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">วันหมดอายุ</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-right">เหลือ (วัน)</th>
-              <th class="extra-col hidden whitespace-nowrap border-b border-slate-200 px-3 py-3">นับ Lot นี้</th>
-              <th class="extra-col hidden whitespace-nowrap border-b border-slate-200 px-3 py-3 text-right">นับ Lot (ชิ้น)</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3">สต็อก</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3">นับรวม</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">สถานะเช็ค</th>
-              <th class="extra-col hidden whitespace-nowrap border-b border-slate-200 px-3 py-3 text-right">สต็อก (ชิ้น)</th>
-              <th class="extra-col hidden whitespace-nowrap border-b border-slate-200 px-3 py-3 text-right">นับรวม (ชิ้น)</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-right">ต่าง (ชิ้น)</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">วันที่เช็ค</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3">ผู้เช็ค</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3">อายุคงเหลือ</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center">สถานะหมดอายุ</th>
-              <th class="min-w-[180px] border-b border-slate-200 px-3 py-3">Vendor</th>
-            </tr>
-          </thead>
-          <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+      <div class="table-wrap">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
         </table>
       </div>
+      <div id="cardList" class="cards"></div>
+      <div id="emptyState" class="empty" hidden></div>
 
-      <div class="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:px-5">
-        <div id="tableCountInfo" class="text-xs text-slate-600">แสดง 0 รายการ</div>
-        <div class="flex items-center gap-2">
-          <select id="pageSizeSelect" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 focus:outline-none">
-            <option value="25">25 แถว/หน้า</option>
-            <option value="50" selected>50 แถว/หน้า</option>
-            <option value="100">100 แถว/หน้า</option>
-            <option value="99999">แสดงทั้งหมด</option>
+      <div class="pager">
+        <div id="tableCountInfo">แสดง 0 รายการ</div>
+        <div class="pager-ctl">
+          <select id="pageSizeSelect" class="sel" aria-label="จำนวนแถวต่อหน้า">
+            <option value="25">25 แถว</option>
+            <option value="50" selected>50 แถว</option>
+            <option value="100">100 แถว</option>
+            <option value="99999">ทั้งหมด</option>
           </select>
-          <div class="flex items-center gap-1">
-            <button id="btnPrevPage" type="button" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">ก่อนหน้า</button>
-            <span id="pageIndicator" class="px-2 text-xs font-medium text-slate-700">1 / 1</span>
-            <button id="btnNextPage" type="button" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">ถัดไป</button>
-          </div>
+          <button id="btnPrevPage" type="button" class="btn">ก่อนหน้า</button>
+          <span id="pageIndicator">1 / 1</span>
+          <button id="btnNextPage" type="button" class="btn">ถัดไป</button>
         </div>
       </div>
     </section>
-  </div>
+  </main>
+
+  <dialog id="importDialog" aria-labelledby="importTitle">
+    <div class="dlg">
+      <div class="dlg-head">
+        <h2 id="importTitle">นำเข้าไฟล์ Excel</h2>
+        <button id="btnCloseDialog" type="button" class="btn btn-icon" aria-label="ปิด">×</button>
+      </div>
+      <p class="hint">ลากไฟล์ .xlsx มาวางที่หน้านี้ได้ทั้งสองไฟล์พร้อมกัน ระบบจะแยกไฟล์เช็คแล้วและยังไม่เช็คจากชื่อไฟล์ให้</p>
+
+      <div id="slotChecked" class="slot">
+        <span class="slot-title">ไฟล์เช็คแล้ว</span>
+        <span id="checkedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
+        <button type="button" class="btn" data-pick="inputChecked">เลือกไฟล์</button>
+        <input id="inputChecked" type="file" accept=".xlsx,.xls" hidden />
+      </div>
+      <div id="slotUnchecked" class="slot">
+        <span class="slot-title">ไฟล์ยังไม่เช็ค</span>
+        <span id="uncheckedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
+        <button type="button" class="btn" data-pick="inputUnchecked">เลือกไฟล์</button>
+        <input id="inputUnchecked" type="file" accept=".xlsx,.xls" hidden />
+      </div>
+
+      <div class="dlg-foot"><button id="btnDoneDialog" type="button" class="btn btn-primary">เสร็จสิ้น</button></div>
+    </div>
+  </dialog>
+
+  <div id="dropOverlay" class="drop-overlay" aria-hidden="true">วางไฟล์ .xlsx เพื่อนำเข้า</div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script>
-    const DEFAULT_VENDOR_MAP = {"MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสเผ็ด 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BMMN10@นิสชิน รสหมูมะนาว 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวัน 5รส 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวัน 5รส 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "MNS6@นิสชินคัพ มินิ รสซีฟู้ด 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCCB5@นิสชิน บิ๊กแพค รสไก่เผ็ดเกาหลีชีส 86ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDR6@นิสชินคัพ มินิ รสหมูแดง 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTZ6@นิสชินคัพ นูดเดิล แห้ง รสต้มยำกุ้งชีส 75ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTS6@นิสชินคัพ นูดเดิล รสต้มยำกุ้งน้ำข้น 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MNM6@นิสชินคัพ มินิ รสหมูสับ 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTLM5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสลาบหมูสับ 70ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCD5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสซอสครีมต้มยำมันกุ้ง 71ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDS6@นิสชินคัพ มินิ รสสาหร่าย 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDK6@นิสชินคัพ มินิ รสปู 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDC6@นิสชินคัพ มินิ รสไก่ผสมข้าวโพด 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTD6@นิสชินคัพ นูดเดิล แห้ง รสซอสครีมต้มยำมันกุ้ง 73ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCC5@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDZ6@นิสชินคัพ มินิ รสครีมมีชีส 44ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสหม่าล่า 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCC@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "COS6@นิสชินคัพ นูดเดิล รสซุปทะเลน้ำข้น 74ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BCMP10@นิสชิน รสหมูสับ 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCZ6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลีชีส 69ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCC5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสปูทะเลผัดผงกะหรี่ 73ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMA6@นิสชินคัพ นูดเดิล รสหม่าล่า 72ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCJ5@นิสชิน รสเผ็ดเกาหลี 60ก.P5 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BSTJ5@นิสชิน รสสไปซีมะเขือเทศ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CCT6@นิสชินคัพ นูดเดิล รสต้มยำน้ำข้นรวมมิตร 76ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMP6@นิสชินคัพ นูดเดิล รสหมูสับ 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCJ6@นิสชินคัพ รสเผ็ดเกาหลี 68ก.P6 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เดลี่บีนส์แอนด์ดรายด์ฟรุตส์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKRH5@นิสชิน รสซุปเกาหลีฮอตแอนด์สไปซี่ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCC6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลี 71ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHL5@นิสชิน รสฮอต ชิลลี่ ล็อบสเตอร์ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCE@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC5@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า มิกซ์บีนส์แอนด์นัทท์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า มิกซ์บีนส์แอนด์ฟรุต 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCE5@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCV6@นิสชินคัพ พรีเมียม รสซุปเกาหลีกลิ่นพริกภูเขาไฟ 68ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCS5@นิสชิน รสไก่เผ็ดไข่เค็ม 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCS5@นิสชิน ไทยซิกเนเจอร์ รสต้มยำกุ้งน้ำข้น 72ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCB5@นิสชิน รสไก่เผ็ดคาโบนาร่า 60ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "เบงเบง ช็อกโกแล็ต 20ก.12ชิ้น": "บจก. ซีโน-แปซิฟิคเทรดดิ้ง (ไทยแลนด์)", "ฉัตร ข้าวกล้องหอมมะลิ 2กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "จินยี่ กลิ่นแอปเปิ้ลโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นองุ่นโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นมะนาวโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "คริสตัล น้ำดื่ม 600มล.": "บริษัท เสริมสุข จำกัด (มหาชน)", "จินยี่ กลิ่นส้มโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นเลมอนโซดา 600มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสตรอเบอร์รี่โซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นแตงโมโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสับปะรดโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 72ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ฉัตร ชากังราว ทอง 14กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร เพชร ข้าวหอม100% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวหอมมะลิใหม่ 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวเหนียวอีสาน 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ทอง ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 40กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 300มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "ฉัตร ชากังราว ทอง 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ส้ม ข้าวหอมผสม70% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 600มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "เชนไดร้ท์ 1 กป.ส้ม 450มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "อัคนี ไฟแช็ก หุ้ม": "หจก. อุตสาหกรรมไฟแช็คไทย", "ยืดเยี่ยม ยางวงใหญ่ แดง 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "ยืดเยี่ยม ยางวงใหญ่ เขียว 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "BCMA5@นิสชิน แห้ง รสหม่าล่า 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "คอลเกต แปรงเด็ก บาร์บี้แบตแมน 2-5ปี": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "คอลเกต ยอดนิยม 100ก.": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "ดาวน์นี่ ปรับผ้านุ่มสวนดอกไม้ผลิ 20มล.": "บจก. ยาคอบส์ ดาวเออร์ ทีเอช", "ผึ้ง น้ำตาลทรายขาว 50กก.": "บจก. น้ำตาลราชบุรี", "พื้น มาจิคลีน เบอรี่ 400 มล. แพ็ค3": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "มิตรผล น้ำตาลทรายขาว กส.เขียว 1กก.": "บริษัท น้ำตาลมิตรผล จำกัด", "ลอรีเอะซอฟท์แอนด์เซฟ ไนท์35ซม4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะซอฟท์แอนด์เซฟ แมกซี่ปีก4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะ ซอฟท์แอนด์เซฟ สลิม 20 ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะSS สลิมปีก 4ชิ้น 12 ฟรี 1แพค": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค คลีน แอดวานซ์ สูตรน้ำ 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ เซ็กซี่ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 2700กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ ชมพู 250 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 250 มล. แพ็ค 6": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)"};
+        const DEFAULT_VENDOR_MAP = {"MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสเผ็ด 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BMMN10@นิสชิน รสหมูมะนาว 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวัน 5รส 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวัน 5รส 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "MNS6@นิสชินคัพ มินิ รสซีฟู้ด 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCCB5@นิสชิน บิ๊กแพค รสไก่เผ็ดเกาหลีชีส 86ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDR6@นิสชินคัพ มินิ รสหมูแดง 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTZ6@นิสชินคัพ นูดเดิล แห้ง รสต้มยำกุ้งชีส 75ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTS6@นิสชินคัพ นูดเดิล รสต้มยำกุ้งน้ำข้น 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MNM6@นิสชินคัพ มินิ รสหมูสับ 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTLM5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสลาบหมูสับ 70ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCD5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสซอสครีมต้มยำมันกุ้ง 71ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDS6@นิสชินคัพ มินิ รสสาหร่าย 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDK6@นิสชินคัพ มินิ รสปู 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDC6@นิสชินคัพ มินิ รสไก่ผสมข้าวโพด 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTD6@นิสชินคัพ นูดเดิล แห้ง รสซอสครีมต้มยำมันกุ้ง 73ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCC5@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDZ6@นิสชินคัพ มินิ รสครีมมีชีส 44ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสหม่าล่า 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCC@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "COS6@นิสชินคัพ นูดเดิล รสซุปทะเลน้ำข้น 74ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BCMP10@นิสชิน รสหมูสับ 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCZ6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลีชีส 69ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCC5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสปูทะเลผัดผงกะหรี่ 73ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMA6@นิสชินคัพ นูดเดิล รสหม่าล่า 72ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCJ5@นิสชิน รสเผ็ดเกาหลี 60ก.P5 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BSTJ5@นิสชิน รสสไปซีมะเขือเทศ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CCT6@นิสชินคัพ นูดเดิล รสต้มยำน้ำข้นรวมมิตร 76ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMP6@นิสชินคัพ นูดเดิล รสหมูสับ 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCJ6@นิสชินคัพ รสเผ็ดเกาหลี 68ก.P6 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เดลี่บีนส์แอนด์ดรายด์ฟรุตส์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKRH5@นิสชิน รสซุปเกาหลีฮอตแอนด์สไปซี่ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCC6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลี 71ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHL5@นิสชิน รสฮอต ชิลลี่ ล็อบสเตอร์ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCE@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC5@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า มิกซ์บีนส์แอนด์นัทท์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า มิกซ์บีนส์แอนด์ฟรุต 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCE5@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCV6@นิสชินคัพ พรีเมียม รสซุปเกาหลีกลิ่นพริกภูเขาไฟ 68ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCS5@นิสชิน รสไก่เผ็ดไข่เค็ม 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCS5@นิสชิน ไทยซิกเนเจอร์ รสต้มยำกุ้งน้ำข้น 72ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCB5@นิสชิน รสไก่เผ็ดคาโบนาร่า 60ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "เบงเบง ช็อกโกแล็ต 20ก.12ชิ้น": "บจก. ซีโน-แปซิฟิคเทรดดิ้ง (ไทยแลนด์)", "ฉัตร ข้าวกล้องหอมมะลิ 2กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "จินยี่ กลิ่นแอปเปิ้ลโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นองุ่นโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นมะนาวโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "คริสตัล น้ำดื่ม 600มล.": "บริษัท เสริมสุข จำกัด (มหาชน)", "จินยี่ กลิ่นส้มโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นเลมอนโซดา 600มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสตรอเบอร์รี่โซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นแตงโมโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสับปะรดโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 72ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ฉัตร ชากังราว ทอง 14กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร เพชร ข้าวหอม100% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวหอมมะลิใหม่ 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวเหนียวอีสาน 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ทอง ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 40กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 300มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "ฉัตร ชากังราว ทอง 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ส้ม ข้าวหอมผสม70% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 600มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "เชนไดร้ท์ 1 กป.ส้ม 450มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "อัคนี ไฟแช็ก หุ้ม": "หจก. อุตสาหกรรมไฟแช็คไทย", "ยืดเยี่ยม ยางวงใหญ่ แดง 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "ยืดเยี่ยม ยางวงใหญ่ เขียว 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "BCMA5@นิสชิน แห้ง รสหม่าล่า 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "คอลเกต แปรงเด็ก บาร์บี้แบตแมน 2-5ปี": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "คอลเกต ยอดนิยม 100ก.": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "ดาวน์นี่ ปรับผ้านุ่มสวนดอกไม้ผลิ 20มล.": "บจก. ยาคอบส์ ดาวเออร์ ทีเอช", "ผึ้ง น้ำตาลทรายขาว 50กก.": "บจก. น้ำตาลราชบุรี", "พื้น มาจิคลีน เบอรี่ 400 มล. แพ็ค3": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "มิตรผล น้ำตาลทรายขาว กส.เขียว 1กก.": "บริษัท น้ำตาลมิตรผล จำกัด", "ลอรีเอะซอฟท์แอนด์เซฟ ไนท์35ซม4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะซอฟท์แอนด์เซฟ แมกซี่ปีก4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะ ซอฟท์แอนด์เซฟ สลิม 20 ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะSS สลิมปีก 4ชิ้น 12 ฟรี 1แพค": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค คลีน แอดวานซ์ สูตรน้ำ 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ เซ็กซี่ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 2700กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ ชมพู 250 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 250 มล. แพ็ค 6": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)"};
 
     const SAMPLE_DATA = {"checked": {"headers": ["สินค้า", "รหัส/บาร์โค้ด", "คลัง", "Lot", "วันหมดอายุ", "เหลือ (วัน)", "นับ Lot นี้", "นับ Lot นี้ (ชิ้น)", "สต็อก", "นับรวม", "สถานะ", "สต็อก (ชิ้น)", "นับรวม (ชิ้น)", "ต่าง (ชิ้น)", "วันที่", "ผู้เช็ค"], "rows": [["MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6", "78852528005415", "W3", "1/3", "11/11/2569", -26, "4 EA", 4, "6 CS 34 EA", "6 CS 34 EA", "ตรง", 250, 250, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6", "78852528005415", "W3", "2/3", "07/02/2570", 62, "30 EA", 30, "6 CS 34 EA", "6 CS 34 EA", "ตรง", 250, 250, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6", "78852528005415", "W3", "3/3", "30/04/2570", 144, "6 CS 0 EA", 216, "6 CS 34 EA", "6 CS 34 EA", "ตรง", 250, 250, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["มังกี้คิง เส้นบุก รสเผ็ด 23ก.", "6937351714635", "W3", "1/2", "17/11/2569", -20, "96 EA", 96, "9 CS 96 EA", "9 CS 96 EA", "ตรง", 1392, 1392, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["มังกี้คิง เส้นบุก รสเผ็ด 23ก.", "6937351714635", "W3", "2/2", "05/08/2570", 241, "9 CS 0 EA", 1296, "9 CS 96 EA", "9 CS 96 EA", "ตรง", 1392, 1392, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BMMN10@นิสชิน รสหมูมะนาว 60ก. P10", "98852528003088", "W3", null, "05/12/2569", -2, "10 EA", 10, "10 EA", "10 EA", "ตรง", 10, 10, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวัน 5รส 15ก.", "8859559600337", "W3", null, "21/12/2569", 14, "96 EA", 96, "96 EA", "96 EA", "ตรง", 96, 96, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวัน 5รส 30ก.", "8859559600566", "W3", "1/2", "21/12/2569", 14, "3 CS 0 EA", 144, "3 CS 18 EA", "3 CS 18 EA", "ตรง", 162, 162, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวัน 5รส 30ก.", "8859559600566", "W3", "2/2", "06/04/2570", 120, "18 EA", 18, "3 CS 18 EA", "3 CS 18 EA", "ตรง", 162, 162, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MNS6@นิสชินคัพ มินิ รสซีฟู้ด 30ก. P6", "78852528005439", "W3", "1/2", "06/01/2570", 30, "6 EA", 6, "3 CS 6 EA", "3 CS 6 EA", "ตรง", 114, 114, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MNS6@นิสชินคัพ มินิ รสซีฟู้ด 30ก. P6", "78852528005439", "W3", "2/2", "30/04/2570", 144, "3 CS 0 EA", 108, "3 CS 6 EA", "3 CS 6 EA", "ตรง", 114, 114, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCCB5@นิสชิน บิ๊กแพค รสไก่เผ็ดเกาหลีชีส 86ก. P5", "58852528005084", "W3", null, "18/01/2570", 42, "5 EA", 5, "5 EA", "5 EA", "ตรง", 5, 5, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDR6@นิสชินคัพ มินิ รสหมูแดง 40ก. P6", "78852528003657", "W3", "1/2", "20/01/2570", 44, "6 EA", 6, "12 CS 6 EA", "12 CS 6 EA", "ตรง", 870, 870, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDR6@นิสชินคัพ มินิ รสหมูแดง 40ก. P6", "78852528003657", "W3", "2/2", "02/05/2570", 146, "12 CS 0 EA", 864, "12 CS 6 EA", "12 CS 6 EA", "ตรง", 870, 870, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CTZ6@นิสชินคัพ นูดเดิล แห้ง รสต้มยำกุ้งชีส 75ก. P6", "78852528005347", "W3", "1/2", "22/01/2570", 46, "6 EA", 6, "5 CS 6 EA", "5 CS 6 EA", "ตรง", 366, 366, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CTZ6@นิสชินคัพ นูดเดิล แห้ง รสต้มยำกุ้งชีส 75ก. P6", "78852528005347", "W3", "2/2", "29/04/2570", 143, "5 CS 0 EA", 360, "5 CS 6 EA", "5 CS 6 EA", "ตรง", 366, 366, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CTS6@นิสชินคัพ นูดเดิล รสต้มยำกุ้งน้ำข้น 77ก. P6", "78852528004050", "W3", null, "30/01/2570", 54, "12 EA", 12, "12 EA", "12 EA", "ตรง", 12, 12, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MNM6@นิสชินคัพ มินิ รสหมูสับ 30ก. P6", "78852528005422", "W3", "1/2", "08/02/2570", 63, "6 EA", 6, "6 CS 6 EA", "6 CS 6 EA", "ตรง", 222, 222, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MNM6@นิสชินคัพ มินิ รสหมูสับ 30ก. P6", "78852528005422", "W3", "2/2", "30/04/2570", 144, "6 CS 0 EA", 216, "6 CS 6 EA", "6 CS 6 EA", "ตรง", 222, 222, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTLM5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสลาบหมูสับ 70ก. P5", "58852528005268", "W3", "1/2", "12/02/2570", 67, "1 CS 150 EA", 330, "2 CS 150 EA", "2 CS 150 EA", "ตรง", 510, 510, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTLM5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสลาบหมูสับ 70ก. P5", "58852528005268", "W3", "2/2", "12/05/2570", 156, "1 CS 0 EA", 180, "2 CS 150 EA", "2 CS 150 EA", "ตรง", 510, 510, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTCD5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสซอสครีมต้มยำมันกุ้ง 71ก.P5", "58852528004469", "W3", "1/2", "12/02/2570", 67, "55 EA", 55, "3 CS 55 EA", "3 CS 55 EA", "ตรง", 595, 595, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTCD5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสซอสครีมต้มยำมันกุ้ง 71ก.P5", "58852528004469", "W3", "2/2", "26/04/2570", 140, "3 CS 0 EA", 540, "3 CS 55 EA", "3 CS 55 EA", "ตรง", 595, 595, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDS6@นิสชินคัพ มินิ รสสาหร่าย 40ก. P6", "78852528003565", "W3", "1/2", "24/02/2570", 79, "30 EA", 30, "16 CS 30 EA", "16 CS 30 EA", "ตรง", 1182, 1182, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDS6@นิสชินคัพ มินิ รสสาหร่าย 40ก. P6", "78852528003565", "W3", "2/2", "05/04/2570", 119, "16 CS 0 EA", 1152, "16 CS 30 EA", "16 CS 30 EA", "ตรง", 1182, 1182, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDK6@นิสชินคัพ มินิ รสปู 40ก. P6", "78852528003596", "W3", "1/2", "02/03/2570", 85, "42 EA", 42, "23 CS 42 EA", "23 CS 42 EA", "ตรง", 1698, 1698, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDK6@นิสชินคัพ มินิ รสปู 40ก. P6", "78852528003596", "W3", "2/2", "09/04/2570", 123, "23 CS 0 EA", 1656, "23 CS 42 EA", "23 CS 42 EA", "ตรง", 1698, 1698, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDC6@นิสชินคัพ มินิ รสไก่ผสมข้าวโพด 40ก. P6", "78852528003534", "W3", "1/2", "03/03/2570", 86, "18 EA", 18, "17 CS 66 EA", "17 CS 66 EA", "ตรง", 1290, 1290, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDC6@นิสชินคัพ มินิ รสไก่ผสมข้าวโพด 40ก. P6", "78852528003534", "W3", "2/2", "05/04/2570", 119, "17 CS 48 EA", 1272, "17 CS 66 EA", "17 CS 66 EA", "ตรง", 1290, 1290, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CTD6@นิสชินคัพ นูดเดิล แห้ง รสซอสครีมต้มยำมันกุ้ง 73ก. P6", "78852528004692", "W3", null, "08/03/2570", 91, "1 CS 66 EA", 138, "1 CS 66 EA", "1 CS 66 EA", "ตรง", 138, 138, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCC5@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P5", "58852528003882", "W3", "1/2", "08/03/2570", 91, "5 CS 175 EA", 1075, "12 CS 175 EA", "12 CS 175 EA", "ตรง", 2335, 2335, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCC5@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P5", "58852528003882", "W3", "2/2", "03/07/2570", 208, "7 CS 0 EA", 1260, "12 CS 175 EA", "12 CS 175 EA", "ตรง", 2335, 2335, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDZ6@นิสชินคัพ มินิ รสครีมมีชีส 44ก. P6", "78852528005248", "W3", "1/2", "08/03/2570", 91, "6 EA", 6, "9 CS 6 EA", "9 CS 6 EA", "ตรง", 654, 654, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["MDZ6@นิสชินคัพ มินิ รสครีมมีชีส 44ก. P6", "78852528005248", "W3", "2/2", "03/05/2570", 147, "9 CS 0 EA", 648, "9 CS 6 EA", "9 CS 6 EA", "ตรง", 654, 654, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["มังกี้คิง เส้นบุก รสหม่าล่า 23ก.", "6937351714666", "W3", null, "02/04/2570", 116, "8 CS 72 EA", 1224, "8 CS 72 EA", "8 CS 72 EA", "ตรง", 1224, 1224, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCC@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P30", "18852528003877", "W3", null, "03/04/2570", 117, "7 CS 150 EA", 1410, "7 CS 150 EA", "7 CS 150 EA", "ตรง", 1410, 1410, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวันรสมะพร้าว 30ก.", "8859559600597", "W3", "1/2", "07/04/2570", 121, "15 CS 42 EA", 762, "215 CS 42 EA", "215 CS 42 EA", "ตรง", 10362, 10362, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวันรสมะพร้าว 30ก.", "8859559600597", "W3", "2/2", "05/11/2570", 333, "200 CS 0 EA", 9600, "215 CS 42 EA", "215 CS 42 EA", "ตรง", 10362, 10362, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["COS6@นิสชินคัพ นูดเดิล รสซุปทะเลน้ำข้น 74ก. P6", "78852528004142", "W3", null, "15/04/2570", 129, "2 CS 36 EA", 180, "2 CS 36 EA", "2 CS 36 EA", "ตรง", 180, 180, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BCMP10@นิสชิน รสหมูสับ 60ก. P10", "98852528003071", "W3", null, "22/04/2570", 136, "1 CS 0 EA", 180, "1 CS 0 EA", "1 CS 0 EA", "ตรง", 180, 180, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["PCZ6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลีชีส 69ก. P6", "78852528005163", "W3", "1/2", "22/04/2570", 136, "6 EA", 6, "10 CS 6 EA", "10 CS 6 EA", "ตรง", 726, 726, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["PCZ6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลีชีส 69ก. P6", "78852528005163", "W3", "2/2", "14/07/2570", 219, "10 CS 0 EA", 720, "10 CS 6 EA", "10 CS 6 EA", "ตรง", 726, 726, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTCC5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสปูทะเลผัดผงกะหรี่ 73ก. P5", "58852528004544", "W3", "1/2", "25/04/2570", 139, "1 CS 30 EA", 210, "3 CS 30 EA", "3 CS 30 EA", "ตรง", 570, 570, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTCC5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสปูทะเลผัดผงกะหรี่ 73ก. P5", "58852528004544", "W3", "2/2", "09/06/2570", 184, "2 CS 0 EA", 360, "3 CS 30 EA", "3 CS 30 EA", "ตรง", 570, 570, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CMA6@นิสชินคัพ นูดเดิล รสหม่าล่า 72ก. P6", "78852528004876", "W3", null, "27/04/2570", 141, "3 CS 42 EA", 258, "3 CS 42 EA", "3 CS 42 EA", "ตรง", 258, 258, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCJ5@นิสชิน รสเผ็ดเกาหลี 60ก.P5 TKKJ", "58852528004308", "W3", null, "27/04/2570", 141, "20 CS 80 EA", 3680, "20 CS 80 EA", "20 CS 80 EA", "ตรง", 3680, 3680, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BSTJ5@นิสชิน รสสไปซีมะเขือเทศ 60ก. P5", "58852528005459", "W3", null, "27/04/2570", 141, "7 CS 90 EA", 1350, "7 CS 90 EA", "7 CS 90 EA", "ตรง", 1350, 1350, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CCT6@นิสชินคัพ นูดเดิล รสต้มยำน้ำข้นรวมมิตร 76ก. P6", "78852528004173", "W3", null, "28/04/2570", 142, "2 CS 0 EA", 144, "2 CS 0 EA", "2 CS 0 EA", "ตรง", 144, 144, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["CMP6@นิสชินคัพ นูดเดิล รสหมูสับ 77ก. P6", "78852528004081", "W3", null, "10/05/2570", 154, "1 CS 0 EA", 72, "1 CS 0 EA", "1 CS 0 EA", "ตรง", 72, 72, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKHC@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P30", "18852528003761", "W3", null, "22/05/2570", 166, "60 EA", 60, "60 EA", "60 EA", "ตรง", 60, 60, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["PCJ6@นิสชินคัพ รสเผ็ดเกาหลี 68ก.P6 TKKJ", "78852528004524", "W3", null, "27/05/2570", 171, "28 CS 36 EA", 2052, "28 CS 36 EA", "28 CS 36 EA", "ตรง", 2052, 2052, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เดลี่บีนส์แอนด์ดรายด์ฟรุตส์ 30ก.", "6937351716080", "W3", null, "30/05/2570", 174, "3 CS 0 EA", 144, "3 CS 0 EA", "3 CS 0 EA", "ตรง", 144, 144, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวันรสมะพร้าว 15ก.", "8859559600368", "W3", null, "08/06/2570", 183, "7 CS 84 EA", 924, "7 CS 84 EA", "7 CS 84 EA", "ตรง", 924, 924, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKRH5@นิสชิน รสซุปเกาหลีฮอตแอนด์สไปซี่ 60ก. P5", "58852528003691", "W3", null, "08/06/2570", 183, "2 CS 155 EA", 515, "2 CS 155 EA", "2 CS 155 EA", "ตรง", 515, 515, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["PCC6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลี 71ก. P6", "78852528004234", "W3", "1/2", "10/06/2570", 185, "36 EA", 36, "8 CS 36 EA", "8 CS 36 EA", "ตรง", 612, 612, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["PCC6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลี 71ก. P6", "78852528004234", "W3", "2/2", "17/07/2570", 222, "8 CS 0 EA", 576, "8 CS 36 EA", "8 CS 36 EA", "ตรง", 612, 612, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKHL5@นิสชิน รสฮอต ชิลลี่ ล็อบสเตอร์ 60ก. P5", "58852528005251", "W3", null, "14/06/2570", 189, "2 CS 0 EA", 360, "2 CS 0 EA", "2 CS 0 EA", "ตรง", 360, 360, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCE@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P30", "18852528004409", "W3", null, "20/06/2570", 195, "2 CS 90 EA", 450, "2 CS 90 EA", "2 CS 90 EA", "ตรง", 450, 450, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKHC5@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P5", "58852528003776", "W3", null, "21/06/2570", 196, "5 CS 100 EA", 1000, "5 CS 100 EA", "5 CS 100 EA", "ตรง", 1000, 1000, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า มิกซ์บีนส์แอนด์นัทท์ 30ก.", "6937351716059", "W3", null, "22/06/2570", 197, "3 CS 36 EA", 180, "3 CS 36 EA", "3 CS 36 EA", "ตรง", 180, 180, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า มิกซ์บีนส์แอนด์ฟรุต 30ก.", "6937351716028", "W3", null, "22/06/2570", 197, "2 CS 42 EA", 138, "2 CS 42 EA", "2 CS 42 EA", "ตรง", 138, 138, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BCMA5@นิสชิน แห้ง รสหม่าล่า 60ก. P5", "58852528004841", "W3", null, "24/06/2570", 199, "1 CS 60 EA", 240, "1 CS 60 EA", "1 CS 60 EA", "ตรง", 240, 240, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCE5@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P5", "58852528004414", "W3", null, "26/06/2570", 201, "7 CS 105 EA", 1365, "7 CS 105 EA", "7 CS 105 EA", "ตรง", 1365, 1365, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["PCV6@นิสชินคัพ พรีเมียม รสซุปเกาหลีกลิ่นพริกภูเขาไฟ 68ก. P6", "78852528003831", "W3", null, "02/07/2570", 207, "5 CS 0 EA", 360, "5 CS 0 EA", "5 CS 0 EA", "ตรง", 360, 360, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCS5@นิสชิน รสไก่เผ็ดไข่เค็ม 60ก. P5", "58852528004254", "W3", null, "03/07/2570", 208, "8 CS 35 EA", 1475, "8 CS 35 EA", "8 CS 35 EA", "ตรง", 1475, 1475, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BTCS5@นิสชิน ไทยซิกเนเจอร์ รสต้มยำกุ้งน้ำข้น 72ก. P5", "58852528004438", "W3", null, "11/07/2570", 216, "2 CS 75 EA", 435, "2 CS 75 EA", "2 CS 75 EA", "ตรง", 435, 435, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["BKCB5@นิสชิน รสไก่เผ็ดคาโบนาร่า 60ก.P5", "58852528005374", "W3", null, "17/07/2570", 222, "2 CS 50 EA", 410, "2 CS 50 EA", "2 CS 50 EA", "ตรง", 410, 410, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["เบงเบง ช็อกโกแล็ต 20ก.12ชิ้น", "18850580200067", "W3", null, "28/07/2570", 233, "4 CS 108 EA", 684, "4 CS 108 EA", "4 CS 108 EA", "ตรง", 684, 684, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ข้าวกล้องหอมมะลิ 2กก.", "18850187707723", "W3", null, "25/08/2570", 261, "4 EA", 4, "4 EA", "4 EA", "ตรง", 4, 4, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นแอปเปิ้ลโซดา 500มล.", "8857129586687", "W3", null, "18/09/2570", 285, "14 CS 0 EA", 168, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 168, 168, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นองุ่นโซดา 500มล.", "8857129586861", "W3", null, "30/09/2570", 297, "14 CS 0 EA", 168, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 168, 168, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นมะนาวโซดา 500มล.", "8857129586625", "W3", null, "17/10/2570", 314, "10 CS 0 EA", 120, "10 CS 0 EA", "10 CS 0 EA", "ตรง", 120, 120, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["คริสตัล น้ำดื่ม 600มล.", "8851952350789", "W3", null, "17/10/2570", 314, "38 CS 0 EA", 456, "38 CS 0 EA", "38 CS 0 EA", "ตรง", 456, 456, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นส้มโซดา 500มล.", "8857129586632", "W3", null, "20/10/2570", 317, "14 CS 0 EA", 168, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 168, 168, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นเลมอนโซดา 600มล.", "8857129586618", "W3", null, "25/10/2570", 322, "24 CS 0 EA", 288, "24 CS 0 EA", "24 CS 0 EA", "ตรง", 288, 288, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นสตรอเบอร์รี่โซดา 500มล.", "8857129586663", "W3", null, "28/10/2570", 325, "14 CS 0 EA", 168, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 168, 168, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นแตงโมโซดา 500มล.", "8857129586656", "W3", null, "05/11/2570", 333, "14 CS 0 EA", 168, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 168, 168, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["จินยี่ กลิ่นสับปะรดโซดา 500มล.", "8857129586748", "W3", null, "06/11/2570", 334, "14 CS 0 EA", 168, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 168, 168, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ชาช่า เมล็ดทานตะวันรสมะพร้าว 72ก.", "8859559601112", "W3", null, "09/11/2570", 337, "277 CS 0 EA", 9972, "277 CS 0 EA", "277 CS 0 EA", "ตรง", 9972, 9972, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ชากังราว ทอง 14กก.", "8858868804283", "W3", null, "19/03/2571", 468, "21 CS", 21, "21 CS", "21 CS", "ตรง", 21, 21, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร เพชร ข้าวหอม100% 1กก.", "2024885018781", "W3", null, "29/03/2571", 478, "6 CS 0 EA", 60, "0 EA", "6 CS 0 EA", "เกิน 6 CS 0 EA", 0, 60, 60, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 5กก.", "3088885886880", "W3", null, "07/04/2571", 487, "14 CS 0 EA", 84, "14 CS 0 EA", "14 CS 0 EA", "ตรง", 84, 84, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ข้าวหอมมะลิใหม่ 1กก.", "1107885886880", "W3", null, "07/04/2571", 487, "17 CS 0 EA", 170, "17 CS 0 EA", "17 CS 0 EA", "ตรง", 170, 170, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 15กก.", "8858868803132", "W3", null, "08/04/2571", 488, "20 CS", 20, "20 CS", "20 CS", "ตรง", 20, 20, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ข้าวเหนียวอีสาน 1กก.", "4376885018761", "W3", null, "28/04/2571", 508, "32 CS 0 EA", 320, "32 CS 0 EA", "32 CS 0 EA", "ตรง", 320, 320, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ทอง ข้าวหอมมะลิ100% 5กก.", "8850187400804", "W3", null, "06/05/2571", 516, "6 CS 0 EA", 36, "6 CS 0 EA", "6 CS 0 EA", "ตรง", 36, 36, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร น้ำเงิน ข้าวขาว5% 1กก.", "5978885018760", "W3", null, "12/05/2571", 522, "26 CS 0 EA", 260, "26 CS 0 EA", "26 CS 0 EA", "ตรง", 260, 260, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร อุบลม่วง ข้าวหอม100% 40กก.", "8858868802913", "W3", null, "06/07/2571", 577, "2 CS", 2, "2 CS", "2 CS", "ตรง", 2, 2, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร น้ำเงิน ข้าวขาว5% 5กก.", "6643042058105", "W3", null, "19/07/2571", 590, "4 CS 4 EA", 28, "4 CS 4 EA", "4 CS 4 EA", "ตรง", 28, 28, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร อุบลม่วง ข้าวหอม100% 5กก.", "3262885886880", "W3", null, "01/08/2571", 603, "5 CS 0 EA", 30, "5 CS 0 EA", "5 CS 0 EA", "ตรง", 30, 30, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["เชนไดร้ท์ 1 กป.ส้ม 300มล.", "8851495001438", "W3", null, "06/08/2571", 608, "69 CS 0 EA", 828, "69 CS 0 EA", "69 CS 0 EA", "ตรง", 828, 828, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ชากังราว ทอง 5กก.", "2678885997991", "W3", null, "03/10/2571", 666, "1 CS 4 EA", 10, "2 CS 0 EA", "1 CS 4 EA", "ขาด 2 EA", 12, 10, -2, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ฉัตร ส้ม ข้าวหอมผสม70% 15กก.", "8858868800612", "W3", null, "04/11/2571", 698, "10 CS", 10, "10 CS", "10 CS", "ตรง", 10, 10, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["เชนไดร้ท์ 1 กป.ส้ม 600มล.", "8851495000592", "W3", null, "23/06/2572", 929, "102 CS 0 EA", 1224, "102 CS 0 EA", "102 CS 0 EA", "ตรง", 1224, 1224, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["เชนไดร้ท์ 1 กป.ส้ม 450มล.", "8851495000585", "W3", null, "30/09/2572", 1028, "237 CS 0 EA", 2844, "237 CS 0 EA", "237 CS 0 EA", "ตรง", 2844, 2844, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["อัคนี ไฟแช็ก หุ้ม", "8858654900038", "W3", null, "01/12/2572", 1090, "1 CS 900 EA", 1900, "1 CS 900 EA", "1 CS 900 EA", "ตรง", 1900, 1900, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ยืดเยี่ยม ยางวงใหญ่ แดง 500ก.", "8850755484845", "W3", null, "01/12/2572", 1090, "40 EA", 40, "40 EA", "40 EA", "ตรง", 40, 40, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"], ["ยืดเยี่ยม ยางวงใหญ่ เขียว 500ก.", "8850755505056", "W3", null, "01/12/2572", 1090, "1 CS 0 EA", 60, "1 CS 0 EA", "1 CS 0 EA", "ตรง", 60, 60, 0, "01/12/2569", "วัชรพงษ์ เดชปราบ"]], "meta": {"ส่งออกจาก": "แดชบอร์ด › รายการสินค้า", "ช่วงวันที่": "01/12/2569", "คลัง": "W3 · ราชบุรี", "ผู้เช็ค": "วัชรพงษ์ เดชปราบ", "สถานะ": "ทั้งหมด", "คำค้น": "—", "จำนวนสินค้า": 79, "จำนวนบรรทัด": 98, "หมายเหตุ": "แยกบรรทัดละ Lot · สต็อก / นับรวม / สถานะ เป็นยอดของทั้งสินค้า (ซ้ำทุก Lot ของสินค้านั้น)", "ส่งออกเมื่อ": "07/12/2569 08.44", "โดย": "วัชรพงษ์ เดชปราบ", "เวอร์ชันแอป": "v7.23"}}, "unchecked": {"headers": ["สินค้า", "รหัส/บาร์โค้ด", "คลัง", "Lot", "วันหมดอายุ", "เหลือ (วัน)", "นับ Lot นี้", "นับ Lot นี้ (ชิ้น)", "สต็อก", "นับรวม", "สถานะ", "สต็อก (ชิ้น)", "นับรวม (ชิ้น)", "ต่าง (ชิ้น)", "วันที่", "ผู้เช็ค"], "rows": [["คอลเกต แปรงเด็ก บาร์บี้แบตแมน 2-5ปี", "18850006332310", "W3", null, null, null, null, null, "24 EA", null, "ยังไม่เช็ค", 24, null, null, null, null], ["คอลเกต ยอดนิยม 100ก.", "18850006815240", "W3", null, null, null, null, null, "5 CS 0 EA", null, "ยังไม่เช็ค", 360, null, null, null, null], ["ดาวน์นี่ ปรับผ้านุ่มสวนดอกไม้ผลิ 20มล.", "14987176130744", "W3", null, null, null, null, null, "48 EA", null, "ยังไม่เช็ค", 48, null, null, null, null], ["ผึ้ง น้ำตาลทรายขาว 50กก.", "000500100006", "W3", null, null, null, null, null, "259 CS 0 EA", null, "ยังไม่เช็ค", 259, null, null, null, null], ["พื้น มาจิคลีน เบอรี่ 400 มล. แพ็ค3", "18851818195735", "W3", null, null, null, null, null, "15 EA", null, "ยังไม่เช็ค", 15, null, null, null, null], ["มิตรผล น้ำตาลทรายขาว กส.เขียว 1กก.", "98850256100390", "W3", null, null, null, null, null, "3 CS 0 EA", null, "ยังไม่เช็ค", 75, null, null, null, null], ["ลอรีเอะซอฟท์แอนด์เซฟ ไนท์35ซม4ชิ้น", "18992727004142", "W3", null, null, null, null, null, "56 EA", null, "ยังไม่เช็ค", 56, null, null, null, null], ["ลอรีเอะซอฟท์แอนด์เซฟ แมกซี่ปีก4ชิ้น", "18851818191843", "W3", null, null, null, null, null, "1 EA", null, "ยังไม่เช็ค", 1, null, null, null, null], ["ลอรีเอะ ซอฟท์แอนด์เซฟ สลิม 20 ชิ้น", "18851818191768", "W3", null, null, null, null, null, "29 EA", null, "ยังไม่เช็ค", 29, null, null, null, null], ["ลอรีเอะSS สลิมปีก 4ชิ้น 12 ฟรี 1แพค", "18851818191775", "W3", null, null, null, null, null, "25 EA", null, "ยังไม่เช็ค", 25, null, null, null, null], ["แอทแทค คลีน แอดวานซ์ สูตรน้ำ 2500 มล.", "18851818801797", "W3", null, null, null, null, null, "2 CS 0 EA", null, "ยังไม่เช็ค", 12, null, null, null, null], ["แอทแทค อีซี่ เซ็กซี่ สวีท 250กรัม", "18851818209128", "W3", null, null, null, null, null, "18 EA", null, "ยังไม่เช็ค", 18, null, null, null, null], ["แอทแทค อีซี่ แฮปปี้ สวีท 250กรัม", "18851818209098", "W3", null, null, null, null, null, "6 EA", null, "ยังไม่เช็ค", 6, null, null, null, null], ["แอทแทค อีซี่ แฮปปี้ สวีท 2700กรัม", "18851818208947", "W3", null, null, null, null, null, "4 CS 1 EA", null, "ยังไม่เช็ค", 17, null, null, null, null], ["ไฮเตอร์ ชมพู 250 มล.", "18851818612300", "W3", null, null, null, null, null, "1 CS 0 EA", null, "ยังไม่เช็ค", 48, null, null, null, null], ["ไฮเตอร์ เหลือง 2500 มล.", "18851818637204", "W3", null, null, null, null, null, "3 EA", null, "ยังไม่เช็ค", 3, null, null, null, null], ["ไฮเตอร์ เหลือง 250 มล. แพ็ค 6", "18851818636900", "W3", null, null, null, null, null, "12 EA", null, "ยังไม่เช็ค", 12, null, null, null, null]], "meta": {"ส่งออกจาก": "แดชบอร์ด › ยังไม่เช็ค (มีสต็อก)", "ช่วงวันที่": "01/12/2569", "คลัง": "W3 · ราชบุรี", "ผู้เช็ค": "วัชรพงษ์ เดชปราบ", "สถานะ": "ทั้งหมด", "ฐานสต็อก": "📌 สต็อก ณ 01/12/2569 · จำไว้ตอนส่งล่าสุด 16.25 · วัชรพงษ์ เดชปราบ · วางเอง 01/12/2569", "จำนวนสินค้า": 17, "หมายเหตุ": "สินค้าที่มีสต็อกแต่ยังไม่มีใครเช็คในช่วงวันที่นี้ · ช่องนับ / วันหมดอายุ / วันที่ / ผู้เช็ค ว่างเพราะยังไม่ได้นับ", "ส่งออกเมื่อ": "07/12/2569 08.45", "โดย": "วัชรพงษ์ เดชปราบ", "เวอร์ชันแอป": "v7.23"}}};
 
-    const state = {
-      checkedRaw: null,
-      uncheckedRaw: null,
-      checkedMeta: {},
-      uncheckedMeta: {},
-      checkedFileName: "",
-      uncheckedFileName: "",
-      isSample: true,
-      rows: [],
-      filter: "all",
-      vendor: "all",
-      showExtraCols: false,
-      search: "",
-      sort: "original",
-      promoDays: 75,
-      slowDays: 90,
-      page: 1,
-      pageSize: 50,
-      charts: { status: null, urgent: null }
+    const COLUMNS = [
+      { key: "product", label: "สินค้า", fixed: true },
+      { key: "exp", label: "วันหมดอายุ", fixed: true },
+      { key: "days", label: "อายุคงเหลือ", fixed: true },
+      { key: "stock", label: "สต็อก", fixed: true },
+      { key: "count", label: "นับรวม", fixed: true },
+      { key: "diff", label: "ต่าง (ชิ้น)", fixed: true },
+      { key: "check", label: "สถานะเช็ค", fixed: true },
+      { key: "vendor", label: "Vendor" },
+      { key: "wh", label: "คลัง" },
+      { key: "lotCount", label: "นับ Lot นี้" },
+      { key: "lotPcs", label: "นับ Lot (ชิ้น)" },
+      { key: "stockPcs", label: "สต็อก (ชิ้น)" },
+      { key: "countPcs", label: "นับรวม (ชิ้น)" },
+      { key: "checkDate", label: "วันที่เช็ค" },
+      { key: "checker", label: "ผู้เช็ค" }
+    ];
+    const CELL_CLASS = { exp: "c-center nowrap", days: "nowrap", stock: "nowrap", count: "nowrap", diff: "num nowrap", check: "nowrap", wh: "c-center nowrap", lotCount: "nowrap", lotPcs: "num", stockPcs: "num", countPcs: "num", checkDate: "c-center nowrap", checker: "nowrap" };
+    const BUCKET_LABEL = { expired: "หมดอายุ", promo: "ควรจัดโปร", slow: "ขายช้า", normal: "ปกติ", unchecked: "ยังไม่เช็ค" };
+    const BUCKET_EXPORT = { expired: "😡 หมดอายุ", promo: "🔥 ควรจัดโปร", slow: "⚡ขายช้า⚡", normal: "🟢 ปกติ" };
+    const FILTERS = [["all", "ทุกสถานะ"], ["expired", "หมดอายุ"], ["promo", "ควรจัดโปร"], ["slow", "ขายช้า"], ["normal", "ปกติ"], ["unchecked", "ยังไม่เช็ค"], ["diff", "สต็อกไม่ตรง"]];
+
+    const store = {
+      get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+      set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
     };
 
+    const state = {
+      checkedRaw: null, uncheckedRaw: null,
+      checkedMeta: {}, uncheckedMeta: {},
+      checkedFileName: "", uncheckedFileName: "",
+      isSample: true,
+      rows: [],
+      filter: "all", vendor: "all", search: "", sort: "original",
+      promoDays: store.get("sx.promo", 75),
+      slowDays: store.get("sx.slow", 90),
+      cols: store.get("sx.cols", ["vendor"]),
+      page: 1, pageSize: 50
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    /* ---------- helpers ---------- */
     let toastTimer = null;
     function showToast(msg) {
-      const el = document.getElementById("toast");
-      const msgEl = document.getElementById("toastMsg");
-      if (!el || !msgEl) return;
-      msgEl.textContent = msg;
-      el.classList.remove("hidden");
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add("hidden");
-      }, 3200);
+      const el = $("toast");
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
     }
+
+    function escapeHtml(str) {
+      return String(str === null || str === undefined ? "" : str)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    const esc = escapeHtml;
+    const dash = (v) => (v === null || v === undefined || v === "" ? '<span class="dim">—</span>' : esc(v));
+    const fmtNum = (v) => (v === null || v === undefined ? '<span class="dim">—</span>' : Number(v).toLocaleString());
 
     function parseAnyDate(val) {
       if (val === null || val === undefined || val === "") return null;
@@ -355,19 +462,15 @@
       if (!s) return null;
       const m1 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
       if (m1) {
-        const day = parseInt(m1[1], 10);
-        const month = parseInt(m1[2], 10) - 1;
         let year = parseInt(m1[3], 10);
         if (year >= 2400) year -= 543;
-        return new Date(Date.UTC(year, month, day));
+        return new Date(Date.UTC(year, parseInt(m1[2], 10) - 1, parseInt(m1[1], 10)));
       }
       const m2 = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
       if (m2) {
         let year = parseInt(m2[1], 10);
         if (year >= 2400) year -= 543;
-        const month = parseInt(m2[2], 10) - 1;
-        const day = parseInt(m2[3], 10);
-        return new Date(Date.UTC(year, month, day));
+        return new Date(Date.UTC(year, parseInt(m2[2], 10) - 1, parseInt(m2[3], 10)));
       }
       return null;
     }
@@ -376,27 +479,24 @@
       if (!dateObj) return fallbackStr ? String(fallbackStr) : "";
       const dd = String(dateObj.getUTCDate()).padStart(2, "0");
       const mm = String(dateObj.getUTCMonth() + 1).padStart(2, "0");
-      const yyyyBE = dateObj.getUTCFullYear() + 543;
-      return `${dd}/${mm}/${yyyyBE}`;
+      return `${dd}/${mm}/${dateObj.getUTCFullYear() + 543}`;
     }
 
     function diffDays(expDate, checkDate) {
       if (!expDate) return null;
-      const ref = checkDate || new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+      const now = new Date();
+      const ref = checkDate || new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
       return Math.round((expDate.getTime() - ref.getTime()) / 86400000);
     }
 
-    function safeStr(v) {
-      if (v === null || v === undefined) return "";
-      return String(v).trim();
-    }
-
+    const safeStr = (v) => (v === null || v === undefined ? "" : String(v).trim());
     function safeNum(v) {
       if (v === null || v === undefined || v === "") return null;
       const n = Number(v);
       return isNaN(n) ? null : n;
     }
 
+    /* ---------- data ---------- */
     function normalizeRows() {
       const merged = [];
       const fallbackChecker = safeStr(state.uncheckedMeta["ผู้เช็ค"] || state.checkedMeta["ผู้เช็ค"]);
@@ -404,105 +504,61 @@
 
       const processDataset = (raw, isUnchecked) => {
         if (!raw || !raw.rows) return;
-        const headers = (raw.headers || []).map(h => safeStr(h));
+        const headers = (raw.headers || []).map(safeStr);
         const idx = (names) => {
-          for (const n of names) {
-            const i = headers.indexOf(n);
-            if (i !== -1) return i;
-          }
+          for (const n of names) { const i = headers.indexOf(n); if (i !== -1) return i; }
           return -1;
         };
+        const col = (names, fallback) => { const i = idx(names); return i !== -1 ? i : fallback; };
 
-        const cProduct = idx(["สินค้า"]);
-        const cBarcode = idx(["รหัส/บาร์โค้ด", "บาร์โค้ด"]);
-        const cWh = idx(["คลัง"]);
-        const cLot = idx(["Lot"]);
-        const cExp = idx(["วันหมดอายุ"]);
-        const cLotCount = idx(["นับ Lot นี้"]);
-        const cLotCountPcs = idx(["นับ Lot นี้ (ชิ้น)"]);
-        const cStock = idx(["สต็อก"]);
-        const cTotalCount = idx(["นับรวม"]);
-        const cStatus = idx(["สถานะ"]);
-        const cStockPcs = idx(["สต็อก (ชิ้น)"]);
-        const cTotalCountPcs = idx(["นับรวม (ชิ้น)"]);
-        const cDiffPcs = idx(["ต่าง (ชิ้น)"]);
-        const cDate = idx(["วันที่", "วันที่เช็ค"]);
-        const cChecker = idx(["ผู้เช็ค"]);
-        const cVendor = idx(["Vendor", "vendor", "ผู้จำหน่าย"]);
+        const cProduct = col(["สินค้า"], 0), cBarcode = col(["รหัส/บาร์โค้ด", "บาร์โค้ด"], 1),
+          cWh = col(["คลัง"], 2), cLot = col(["Lot"], 3), cExp = col(["วันหมดอายุ"], 4),
+          cLotCount = col(["นับ Lot นี้"], 6), cLotCountPcs = col(["นับ Lot นี้ (ชิ้น)"], 7),
+          cStock = col(["สต็อก"], 8), cTotalCount = col(["นับรวม"], 9), cStatus = col(["สถานะ"], 10),
+          cStockPcs = col(["สต็อก (ชิ้น)"], 11), cTotalCountPcs = col(["นับรวม (ชิ้น)"], 12),
+          cDiffPcs = col(["ต่าง (ชิ้น)"], 13), cDate = col(["วันที่", "วันที่เช็ค"], 14),
+          cChecker = col(["ผู้เช็ค"], 15), cVendor = idx(["Vendor", "vendor", "ผู้จำหน่าย"]);
 
         raw.rows.forEach((r) => {
-          const product = safeStr(r[cProduct !== -1 ? cProduct : 0]);
+          const product = safeStr(r[cProduct]);
           if (!product) return;
 
-          const barcode = safeStr(r[cBarcode !== -1 ? cBarcode : 1]);
-          const wh = safeStr(r[cWh !== -1 ? cWh : 2]);
-          const lot = safeStr(r[cLot !== -1 ? cLot : 3]);
-          const expRaw = r[cExp !== -1 ? cExp : 4];
+          const expRaw = r[cExp];
           const expDate = parseAnyDate(expRaw);
-          const expDisplay = formatThaiDate(expDate, safeStr(expRaw));
-
-          const dateRaw = r[cDate !== -1 ? cDate : 14] || (!isUnchecked ? fallbackCheckDateStr : "");
+          const dateRaw = r[cDate] || (!isUnchecked ? fallbackCheckDateStr : "");
           const checkDate = parseAnyDate(dateRaw);
-          const checkDisplay = formatThaiDate(checkDate, safeStr(dateRaw));
-
           const d = diffDays(expDate, checkDate);
 
+          let bucket = isUnchecked ? "unchecked" : "none";
           let remainingText = "";
-          let expiryStatus = "";
-          let expiryBucket = isUnchecked ? "unchecked" : "none";
-
           if (d !== null) {
-            if (d < 0) {
-              remainingText = `📌 หมดอายุแล้ว (${Math.abs(d)} วัน)`;
-              expiryStatus = "😡 หมดอายุ";
-              expiryBucket = "expired";
-            } else if (d <= 7) {
-              remainingText = `⚠️ ใกล้หมดอายุ เหลือ ${d} วัน`;
-              expiryStatus = d <= state.promoDays ? "🔥 ควรจัดโปร" : (d <= state.slowDays ? "⚡ขายช้า⚡" : "🟢 ปกติ");
-              expiryBucket = d <= state.promoDays ? "promo" : (d <= state.slowDays ? "slow" : "normal");
-            } else {
-              remainingText = `✅ เหลือ ${d} วัน`;
-              if (d <= state.promoDays) {
-                expiryStatus = "🔥 ควรจัดโปร";
-                expiryBucket = "promo";
-              } else if (d <= state.slowDays) {
-                expiryStatus = "⚡ขายช้า⚡";
-                expiryBucket = "slow";
-              } else {
-                expiryStatus = "🟢 ปกติ";
-                expiryBucket = "normal";
-              }
-            }
+            bucket = d < 0 ? "expired" : d <= state.promoDays ? "promo" : d <= state.slowDays ? "slow" : "normal";
+            remainingText = d < 0 ? `📌 หมดอายุแล้ว (${Math.abs(d)} วัน)` : d <= 7 ? `⚠️ ใกล้หมดอายุ เหลือ ${d} วัน` : `✅ เหลือ ${d} วัน`;
           }
 
-          const checkStatus = safeStr(r[cStatus !== -1 ? cStatus : 10]) || (isUnchecked ? "ยังไม่เช็ค" : "");
-          const checker = safeStr(r[cChecker !== -1 ? cChecker : 15]) || (isUnchecked ? fallbackChecker : "");
-          const vendorFromCol = cVendor !== -1 ? safeStr(r[cVendor]) : "";
-          const vendor = vendorFromCol || DEFAULT_VENDOR_MAP[product] || "";
-          const diffPcs = safeNum(r[cDiffPcs !== -1 ? cDiffPcs : 13]);
-
+          const checkStatus = safeStr(r[cStatus]) || (isUnchecked ? "ยังไม่เช็ค" : "");
           merged.push({
             product,
-            barcode,
-            wh,
-            lot,
+            barcode: safeStr(r[cBarcode]),
+            wh: safeStr(r[cWh]),
+            lot: safeStr(r[cLot]),
             expDate,
-            expDisplay,
+            expDisplay: formatThaiDate(expDate, safeStr(expRaw)),
             daysLeft: d,
-            lotCountText: safeStr(r[cLotCount !== -1 ? cLotCount : 6]),
-            lotCountPcs: safeNum(r[cLotCountPcs !== -1 ? cLotCountPcs : 7]),
-            stockText: safeStr(r[cStock !== -1 ? cStock : 8]),
-            totalCountText: safeStr(r[cTotalCount !== -1 ? cTotalCount : 9]),
+            lotCountText: safeStr(r[cLotCount]),
+            lotCountPcs: safeNum(r[cLotCountPcs]),
+            stockText: safeStr(r[cStock]),
+            totalCountText: safeStr(r[cTotalCount]),
             checkStatus,
-            stockPcs: safeNum(r[cStockPcs !== -1 ? cStockPcs : 11]),
-            totalCountPcs: safeNum(r[cTotalCountPcs !== -1 ? cTotalCountPcs : 12]),
-            diffPcs,
-            checkDisplay,
-            checker,
-            vendor,
+            stockPcs: safeNum(r[cStockPcs]),
+            totalCountPcs: safeNum(r[cTotalCountPcs]),
+            diffPcs: safeNum(r[cDiffPcs]),
+            checkDisplay: formatThaiDate(checkDate, safeStr(dateRaw)),
+            checker: safeStr(r[cChecker]) || (isUnchecked ? fallbackChecker : ""),
+            vendor: (cVendor !== -1 ? safeStr(r[cVendor]) : "") || DEFAULT_VENDOR_MAP[product] || "",
             remainingText,
-            expiryStatus,
-            expiryBucket,
+            expiryStatus: BUCKET_EXPORT[bucket] || "",
+            expiryBucket: bucket,
             isUnchecked: isUnchecked || checkStatus === "ยังไม่เช็ค"
           });
         });
@@ -513,24 +569,22 @@
       state.rows = merged;
     }
 
+    function hasDiff(r) { return r.diffPcs !== null && r.diffPcs !== 0; }
+
+    function matchesFilter(r, key) {
+      switch (key) {
+        case "all": return true;
+        case "unchecked": return r.isUnchecked;
+        case "diff": return hasDiff(r);
+        default: return r.expiryBucket === key;
+      }
+    }
+
     function getFilteredRows() {
       const q = state.search.toLowerCase().trim();
-      let list = state.rows.filter((row) => {
-        if (state.filter === "expired" && row.expiryBucket !== "expired") return false;
-        if (state.filter === "promo" && row.expiryBucket !== "promo") return false;
-        if (state.filter === "slow" && row.expiryBucket !== "slow") return false;
-        if (state.filter === "normal" && row.expiryBucket !== "normal") return false;
-        if (state.filter === "unchecked" && !row.isUnchecked) return false;
-        if (state.filter === "diff" && !(row.diffPcs !== null && row.diffPcs !== 0)) return false;
-
-        if (state.vendor !== "all") {
-          if (state.vendor === "__none__") {
-            if (row.vendor) return false;
-          } else if (row.vendor !== state.vendor) {
-            return false;
-          }
-        }
-
+      const list = state.rows.filter((row) => {
+        if (!matchesFilter(row, state.filter)) return false;
+        if (state.vendor === "__none__" ? row.vendor : (state.vendor !== "all" && row.vendor !== state.vendor)) return false;
         if (q) {
           const hay = `${row.product} ${row.barcode} ${row.lot} ${row.checker} ${row.checkStatus} ${row.vendor}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -538,242 +592,198 @@
         return true;
       });
 
-      if (state.sort === "original") {
-        return list;
-      }
-
-      list.sort((a, b) => {
-        if (state.sort === "days_asc") {
-          const da = a.daysLeft !== null ? a.daysLeft : 999999;
-          const db = b.daysLeft !== null ? b.daysLeft : 999999;
-          return da - db;
-        }
-        if (state.sort === "days_desc") {
-          const da = a.daysLeft !== null ? a.daysLeft : -999999;
-          const db = b.daysLeft !== null ? b.daysLeft : -999999;
-          return db - da;
-        }
-        if (state.sort === "unchecked_first") {
-          if (a.isUnchecked !== b.isUnchecked) return a.isUnchecked ? -1 : 1;
-          const da = a.daysLeft !== null ? a.daysLeft : 999999;
-          const db = b.daysLeft !== null ? b.daysLeft : 999999;
-          return da - db;
-        }
-        if (state.sort === "diff_desc") {
-          const da = Math.abs(a.diffPcs || 0);
-          const db = Math.abs(b.diffPcs || 0);
-          return db - da;
-        }
-        if (state.sort === "name_asc") {
-          return a.product.localeCompare(b.product, "th");
-        }
-        return 0;
-      });
-
+      const asc = (r) => (r.daysLeft !== null ? r.daysLeft : 999999);
+      const sorters = {
+        days_asc: (a, b) => asc(a) - asc(b),
+        days_desc: (a, b) => (b.daysLeft !== null ? b.daysLeft : -999999) - (a.daysLeft !== null ? a.daysLeft : -999999),
+        unchecked_first: (a, b) => (a.isUnchecked !== b.isUnchecked ? (a.isUnchecked ? -1 : 1) : asc(a) - asc(b)),
+        diff_desc: (a, b) => Math.abs(b.diffPcs || 0) - Math.abs(a.diffPcs || 0),
+        name_asc: (a, b) => a.product.localeCompare(b.product, "th")
+      };
+      if (sorters[state.sort]) list.sort(sorters[state.sort]);
       return list;
     }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
+    /* ---------- rendering ---------- */
     function renderMeta() {
-      const badge = document.getElementById("dataModeBadge");
-      const pills = document.getElementById("metaPills");
-      const checkedInfo = document.getElementById("checkedFileInfo");
-      const uncheckedInfo = document.getElementById("uncheckedFileInfo");
-
-      if (state.isSample) {
-        badge.textContent = "ตัวอย่างข้อมูล W3 · 01/12/2569";
-        badge.className = "inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-200";
+      const hasData = state.rows.length > 0 || state.checkedRaw || state.uncheckedRaw;
+      const pick = (k) => safeStr(state.checkedMeta[k] || state.uncheckedMeta[k]);
+      const parts = [];
+      if (state.isSample) parts.push('<span class="tag">ข้อมูลตัวอย่าง</span>');
+      else if (hasData) parts.push('<span class="tag live">ข้อมูลจากไฟล์</span>');
+      if (hasData) {
+        [["คลัง", "คลัง"], ["วันที่", "ช่วงวันที่"], ["ผู้เช็ค", "ผู้เช็ค"]].forEach(([label, key]) => {
+          const v = pick(key);
+          if (v) parts.push(`<span>${label} <b>${esc(v)}</b></span>`);
+        });
       } else {
-        badge.textContent = "ข้อมูลจากไฟล์ที่อัปโหลด";
-        badge.className = "inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200";
+        parts.push("<span>ยังไม่มีข้อมูล กด “นำเข้าไฟล์” เพื่อเริ่มต้น</span>");
       }
+      $("metaLine").innerHTML = parts.join("");
 
-      const wh = state.checkedMeta["คลัง"] || state.uncheckedMeta["คลัง"] || "—";
-      const period = state.checkedMeta["ช่วงวันที่"] || state.uncheckedMeta["ช่วงวันที่"] || "—";
-      const checker = state.checkedMeta["ผู้เช็ค"] || state.uncheckedMeta["ผู้เช็ค"] || "—";
-
-      pills.innerHTML = `
-        <span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-700">คลัง: ${escapeHtml(wh)}</span>
-        <span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-700">ช่วงวันที่: ${escapeHtml(period)}</span>
-        <span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-700">ผู้เช็ค: ${escapeHtml(checker)}</span>
-      `;
-
-      const cCount = state.checkedRaw && state.checkedRaw.rows ? state.checkedRaw.rows.length : 0;
-      const uCount = state.uncheckedRaw && state.uncheckedRaw.rows ? state.uncheckedRaw.rows.length : 0;
-
-      checkedInfo.textContent = state.checkedFileName
-        ? `${state.checkedFileName} (${cCount} บรรทัด)`
-        : (cCount > 0 ? `โหลดแล้ว ${cCount} บรรทัด (ลากไฟล์ใหม่มาวางทับได้)` : "ยังไม่มีไฟล์ — ลากไฟล์เช็คแล้ว .xlsx มาวาง");
-
-      uncheckedInfo.textContent = state.uncheckedFileName
-        ? `${state.uncheckedFileName} (${uCount} บรรทัด)`
-        : (uCount > 0 ? `โหลดแล้ว ${uCount} บรรทัด (ลากไฟล์ใหม่มาวางทับได้)` : "ยังไม่มีไฟล์ — ลากไฟล์ยังไม่เช็ค .xlsx มาวาง");
-    }
-
-    function renderKPIs() {
-      const rows = state.rows;
-      const uniqueSkus = new Set(rows.map(r => r.barcode || r.product)).size;
-      const checkedRows = rows.filter(r => !r.isUnchecked);
-      const uncheckedRows = rows.filter(r => r.isUnchecked);
-      const checkedSkus = new Set(checkedRows.map(r => r.barcode || r.product)).size;
-      const uncheckedSkus = new Set(uncheckedRows.map(r => r.barcode || r.product)).size;
-      const totalSkusCheck = checkedSkus + uncheckedSkus;
-      const pct = totalSkusCheck > 0 ? Math.round((checkedSkus / totalSkusCheck) * 100) : 0;
-
-      const expired = rows.filter(r => r.expiryBucket === "expired");
-      const expiredPcs = expired.reduce((acc, r) => acc + (r.lotCountPcs || 0), 0);
-      const promo = rows.filter(r => r.expiryBucket === "promo");
-      const slow = rows.filter(r => r.expiryBucket === "slow");
-
-      const diffRows = rows.filter(r => r.diffPcs !== null && r.diffPcs !== 0);
-      const overCount = diffRows.filter(r => r.diffPcs > 0).length;
-      const shortCount = diffRows.filter(r => r.diffPcs < 0).length;
-
-      document.getElementById("kpiTotalRows").textContent = rows.length.toLocaleString();
-      document.getElementById("kpiUniqueSkus").textContent = `${uniqueSkus.toLocaleString()} สินค้า (SKU)`;
-      document.getElementById("kpiCheckedPct").textContent = `${pct}%`;
-      document.getElementById("kpiCheckedSub").textContent = `เช็ค ${checkedSkus} · ยังไม่เช็ค ${uncheckedSkus} SKU`;
-      document.getElementById("kpiExpired").textContent = expired.length.toLocaleString();
-      document.getElementById("kpiExpiredPcs").textContent = `${expiredPcs.toLocaleString()} ชิ้น`;
-      document.getElementById("kpiPromo").textContent = promo.length.toLocaleString();
-      document.getElementById("kpiPromoSub").textContent = `0–${state.promoDays} วัน`;
-      document.getElementById("kpiSlow").textContent = slow.length.toLocaleString();
-      document.getElementById("kpiSlowSub").textContent = `${state.promoDays + 1}–${state.slowDays} วัน`;
-      document.getElementById("kpiDiff").textContent = diffRows.length.toLocaleString();
-      document.getElementById("kpiDiffSub").textContent = `เกิน ${overCount} · ขาด ${shortCount}`;
-    }
-
-    function renderCharts() {
-      const rows = state.rows;
-      const counts = {
-        expired: rows.filter(r => r.expiryBucket === "expired").length,
-        promo: rows.filter(r => r.expiryBucket === "promo").length,
-        slow: rows.filter(r => r.expiryBucket === "slow").length,
-        normal: rows.filter(r => r.expiryBucket === "normal").length,
-        unchecked: rows.filter(r => r.isUnchecked).length
+      const slot = (raw, name, infoId, slotId) => {
+        const n = raw && raw.rows ? raw.rows.length : 0;
+        $(infoId).textContent = name ? `${name} (${n} บรรทัด)` : n > 0 ? `ข้อมูลตัวอย่าง (${n} บรรทัด)` : "ยังไม่มีไฟล์";
+        $(slotId).classList.toggle("has-file", n > 0);
       };
+      slot(state.checkedRaw, state.checkedFileName, "checkedFileInfo", "slotChecked");
+      slot(state.uncheckedRaw, state.uncheckedFileName, "uncheckedFileInfo", "slotUnchecked");
+    }
 
-      const ctx1 = document.getElementById("statusChart").getContext("2d");
-      if (state.charts.status) state.charts.status.destroy();
-      state.charts.status = new Chart(ctx1, {
-        type: "doughnut",
-        data: {
-          labels: ["😡 หมดอายุ", "🔥 ควรจัดโปร", "⚡ขายช้า⚡", "🟢 ปกติ", "⏳ ยังไม่เช็ค"],
-          datasets: [{
-            data: [counts.expired, counts.promo, counts.slow, counts.normal, counts.unchecked],
-            backgroundColor: ["#e11d48", "#f97316", "#f59e0b", "#10b981", "#94a3b8"],
-            borderWidth: 2,
-            borderColor: "#ffffff"
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: "62%",
-          plugins: {
-            legend: {
-              position: "right",
-              labels: { boxWidth: 12, padding: 14, font: { size: 12, family: "Inter, 'Noto Sans Thai', sans-serif" } }
-            }
-          }
-        }
-      });
+    function renderSummary() {
+      const rows = state.rows;
+      const skus = (list) => new Set(list.map((r) => r.barcode || r.product)).size;
+      const checkedSkus = skus(rows.filter((r) => !r.isUnchecked));
+      const uncheckedSkus = skus(rows.filter((r) => r.isUnchecked));
+      const totalSkus = checkedSkus + uncheckedSkus;
+      const pct = totalSkus > 0 ? Math.round((checkedSkus / totalSkus) * 100) : 0;
 
-      const urgent = rows
-        .filter(r => r.daysLeft !== null)
-        .sort((a, b) => a.daysLeft - b.daysLeft)
-        .slice(0, 10);
+      const by = (b) => rows.filter((r) => r.expiryBucket === b);
+      const expired = by("expired"), promo = by("promo"), slow = by("slow"), normal = by("normal");
+      const expiredPcs = expired.reduce((a, r) => a + (r.lotCountPcs || 0), 0);
+      const diffRows = rows.filter(hasDiff);
 
-      const ctx2 = document.getElementById("urgentChart").getContext("2d");
-      if (state.charts.urgent) state.charts.urgent.destroy();
-      state.charts.urgent = new Chart(ctx2, {
-        type: "bar",
-        data: {
-          labels: urgent.map(r => r.product.length > 26 ? r.product.slice(0, 26) + "…" : r.product),
-          datasets: [{
-            label: "เหลือ (วัน)",
-            data: urgent.map(r => r.daysLeft),
-            backgroundColor: urgent.map(r => {
-              if (r.daysLeft < 0) return "#e11d48";
-              if (r.daysLeft <= state.promoDays) return "#f97316";
-              if (r.daysLeft <= state.slowDays) return "#f59e0b";
-              return "#10b981";
-            }),
-            borderRadius: 6
-          }]
-        },
-        options: {
-          indexAxis: "y",
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => {
-                  const r = urgent[ctx.dataIndex];
-                  return ` ${r.daysLeft} วัน (${r.lotCountText || "-"})`;
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: "#f1f5f9" },
-              ticks: { font: { size: 11 } }
-            },
-            y: {
-              grid: { display: false },
-              ticks: { font: { size: 11, family: "Inter, 'Noto Sans Thai', sans-serif" } }
-            }
-          }
-        }
-      });
+      $("kpiCheckedPct").textContent = `${pct}%`;
+      $("progressFill").style.width = `${pct}%`;
+      $("kpiCheckedSub").textContent = `เช็คแล้ว ${checkedSkus.toLocaleString()} · ยังไม่เช็ค ${uncheckedSkus.toLocaleString()} SKU`;
+      $("kpiRows").textContent = `ทั้งหมด ${rows.length.toLocaleString()} บรรทัด`;
+      $("kpiExpired").textContent = expired.length.toLocaleString();
+      $("kpiExpiredSub").textContent = `${expiredPcs.toLocaleString()} ชิ้น`;
+      $("kpiPromo").textContent = promo.length.toLocaleString();
+      $("kpiPromoSub").textContent = `0–${state.promoDays} วัน`;
+      $("kpiSlow").textContent = slow.length.toLocaleString();
+      $("kpiSlowSub").textContent = `${state.promoDays + 1}–${state.slowDays} วัน`;
+      $("kpiNormal").textContent = normal.length.toLocaleString();
+      $("kpiNormalSub").textContent = `มากกว่า ${state.slowDays} วัน`;
+      $("kpiDiff").textContent = diffRows.length.toLocaleString();
+      $("kpiDiffSub").textContent = `เกิน ${diffRows.filter((r) => r.diffPcs > 0).length} · ขาด ${diffRows.filter((r) => r.diffPcs < 0).length}`;
+
+      const segs = [["expired", expired.length], ["promo", promo.length], ["slow", slow.length], ["normal", normal.length]];
+      $("distBar").innerHTML = segs.filter(([, n]) => n > 0)
+        .map(([k, n]) => `<span class="seg s-${k}" style="flex:${n}" title="${BUCKET_LABEL[k]} ${n} Lot"></span>`).join("");
+    }
+
+    function daysText(d) {
+      if (d < 0) return `เกิน ${Math.abs(d)} วัน`;
+      if (d === 0) return "วันนี้";
+      return `${d} วัน`;
+    }
+
+    function renderUrgent() {
+      const urgent = state.rows.filter((r) => r.daysLeft !== null).slice().sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 10);
+      $("urgentList").innerHTML = urgent.length === 0
+        ? '<li class="empty"><p>ยังไม่มีข้อมูลวันหมดอายุ</p></li>'
+        : urgent.map((r, i) => `
+          <li>
+            <button type="button" data-urgent="${i}">
+              <span class="u-main">
+                <span class="u-name">${esc(r.product)}</span>
+                <span class="u-sub">${r.lot ? "Lot " + esc(r.lot) + " · " : ""}${esc(r.expDisplay || "—")}</span>
+              </span>
+              <span class="chip b-${r.expiryBucket}">${daysText(r.daysLeft)}</span>
+            </button>
+          </li>`).join("");
+      state.urgent = urgent;
     }
 
     function renderVendorOptions() {
-      const sel = document.getElementById("vendorSelect");
-      if (!sel) return;
       const counts = {};
-      let noneCount = 0;
-      state.rows.forEach((r) => {
-        if (r.vendor) {
-          counts[r.vendor] = (counts[r.vendor] || 0) + 1;
-        } else {
-          noneCount++;
-        }
+      let none = 0;
+      state.rows.forEach((r) => { if (r.vendor) counts[r.vendor] = (counts[r.vendor] || 0) + 1; else none++; });
+      let html = `<option value="all">ทุก Vendor (${state.rows.length.toLocaleString()})</option>`;
+      Object.keys(counts).sort((a, b) => a.localeCompare(b, "th")).forEach((v) => {
+        html += `<option value="${esc(v)}">${esc(v)} (${counts[v]})</option>`;
       });
-      const vendors = Object.keys(counts).sort((a, b) => a.localeCompare(b, "th"));
-      let html = `<option value="all">Vendor: ทั้งหมด (${state.rows.length})</option>`;
-      vendors.forEach((v) => {
-        html += `<option value="${escapeHtml(v)}">${escapeHtml(v)} (${counts[v]})</option>`;
-      });
-      if (noneCount > 0) {
-        html += `<option value="__none__">ไม่ระบุ Vendor (${noneCount})</option>`;
-      }
+      if (none > 0) html += `<option value="__none__">ไม่ระบุ Vendor (${none})</option>`;
+      const sel = $("vendorSelect");
       sel.innerHTML = html;
-      if ([...sel.options].some(o => o.value === state.vendor)) {
-        sel.value = state.vendor;
-      } else {
-        state.vendor = "all";
-        sel.value = "all";
+      if (![...sel.options].some((o) => o.value === state.vendor)) state.vendor = "all";
+      sel.value = state.vendor;
+    }
+
+    function renderFilterState() {
+      const sel = $("filterSelect");
+      sel.innerHTML = FILTERS.map(([key, label]) => {
+        const n = state.rows.filter((r) => matchesFilter(r, key)).length;
+        return `<option value="${key}">${label}${key === "all" ? "" : ` (${n.toLocaleString()})`}</option>`;
+      }).join("");
+      sel.value = state.filter;
+      document.querySelectorAll("[data-set-filter]").forEach((el) => {
+        el.setAttribute("aria-pressed", el.dataset.setFilter === state.filter ? "true" : "false");
+      });
+      $("sortSelect").value = state.sort;
+    }
+
+    function renderColumnMenu() {
+      $("colMenu").innerHTML = '<div class="menu-title">คอลัมน์เพิ่มเติม</div>' +
+        COLUMNS.filter((c) => !c.fixed).map((c) =>
+          `<label class="opt"><input type="checkbox" data-col="${c.key}" ${state.cols.includes(c.key) ? "checked" : ""} /> ${c.label}</label>`
+        ).join("");
+    }
+
+    function visibleCols() { return COLUMNS.filter((c) => c.fixed || state.cols.includes(c.key)); }
+
+    function expiryBadge(r) {
+      return r.expiryBucket === "none" ? "" : `<span class="badge b-${r.expiryBucket}">${BUCKET_LABEL[r.expiryBucket]}</span>`;
+    }
+
+    function daysCell(r) {
+      if (r.daysLeft === null) return r.isUnchecked ? expiryBadge(r) : '<span class="dim">—</span>';
+      const cls = r.expiryBucket === "expired" ? "c-expired" : r.expiryBucket === "promo" ? "c-promo" : "";
+      return `<div class="days-cell"><span class="d-num ${cls}">${daysText(r.daysLeft)}</span>${expiryBadge(r)}</div>`;
+    }
+
+    function checkBadge(r) {
+      if (r.isUnchecked) return '<span class="badge b-unchecked">ยังไม่เช็ค</span>';
+      if (!r.checkStatus) return '<span class="dim">—</span>';
+      return `<span class="badge ${r.checkStatus === "ตรง" ? "b-normal" : "b-expired"}">${esc(r.checkStatus)}</span>`;
+    }
+
+    function diffCell(r) {
+      if (r.diffPcs === null) return '<span class="dim">—</span>';
+      if (r.diffPcs > 0) return `<span class="diff-pos">+${r.diffPcs.toLocaleString()}</span>`;
+      if (r.diffPcs < 0) return `<span class="diff-neg">${r.diffPcs.toLocaleString()}</span>`;
+      return "0";
+    }
+
+    function cellInner(key, r) {
+      switch (key) {
+        case "product":
+          return `<div class="p-name">${esc(r.product)}</div><div class="p-sub">${r.barcode ? `<span>${esc(r.barcode)}</span>` : ""}${r.lot ? `<span>Lot ${esc(r.lot)}</span>` : ""}</div>`;
+        case "exp": return dash(r.expDisplay);
+        case "days": return daysCell(r);
+        case "stock": return dash(r.stockText);
+        case "count": return dash(r.totalCountText);
+        case "diff": return diffCell(r);
+        case "check": return checkBadge(r);
+        case "vendor": return dash(r.vendor);
+        case "wh": return dash(r.wh);
+        case "lotCount": return dash(r.lotCountText);
+        case "lotPcs": return fmtNum(r.lotCountPcs);
+        case "stockPcs": return fmtNum(r.stockPcs);
+        case "countPcs": return fmtNum(r.totalCountPcs);
+        case "checkDate": return dash(r.checkDisplay);
+        case "checker": return dash(r.checker);
+        default: return "";
       }
     }
 
-    function renderFilterTabs() {
-      document.querySelectorAll(".filter-tab").forEach((btn) => {
-        const active = btn.dataset.filter === state.filter;
-        btn.className = active
-          ? "filter-tab rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition"
-          : "filter-tab rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-200";
-      });
+    function cardHtml(r) {
+      return `
+        <article class="card">
+          <div class="card-top">
+            <div><div class="p-name">${esc(r.product)}</div>
+              <div class="p-sub">${r.barcode ? `<span>${esc(r.barcode)}</span>` : ""}${r.lot ? `<span>Lot ${esc(r.lot)}</span>` : ""}</div></div>
+            ${checkBadge(r)}
+          </div>
+          <div class="card-days">${daysCell(r)}<span class="card-exp">หมดอายุ ${esc(r.expDisplay || "—")}</span></div>
+          <dl class="kv">
+            <div><dt>สต็อก</dt><dd>${dash(r.stockText)}</dd></div>
+            <div><dt>นับรวม</dt><dd>${dash(r.totalCountText)}</dd></div>
+            <div><dt>ต่าง (ชิ้น)</dt><dd>${diffCell(r)}</dd></div>
+          </dl>
+          ${r.vendor ? `<div class="card-foot"><span>${esc(r.vendor)}</span></div>` : ""}
+        </article>`;
     }
 
     function renderTable() {
@@ -781,368 +791,334 @@
       const total = filtered.length;
       const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
       if (state.page > totalPages) state.page = totalPages;
-
       const start = (state.page - 1) * state.pageSize;
       const slice = filtered.slice(start, start + state.pageSize);
-      document.querySelectorAll("th.extra-col").forEach(th => {
-        th.classList.toggle("hidden", !state.showExtraCols);
-      });
-      const extraCls = state.showExtraCols ? "" : "hidden ";
-      const tbody = document.getElementById("tableBody");
 
-      if (slice.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="20" class="px-4 py-12 text-center text-sm text-slate-500">
-              ไม่พบรายการที่ตรงกับเงื่อนไข — ลองเปลี่ยนตัวกรองหรืออัปโหลดไฟล์ .xlsx ใหม่
-            </td>
-          </tr>
-        `;
-      } else {
-        tbody.innerHTML = slice.map((r, i) => {
-          const rowNum = start + i + 1;
-          let expBadgeClass = "bg-slate-100 text-slate-600";
-          if (r.expiryBucket === "expired") expBadgeClass = "bg-rose-100 text-rose-800";
-          else if (r.expiryBucket === "promo") expBadgeClass = "bg-orange-100 text-orange-800";
-          else if (r.expiryBucket === "slow") expBadgeClass = "bg-amber-100 text-amber-800";
-          else if (r.expiryBucket === "normal") expBadgeClass = "bg-emerald-100 text-emerald-800";
+      const cols = visibleCols();
+      $("tableHead").innerHTML = "<tr>" + cols.map((c, i) =>
+        `<th class="${i === 0 ? "t-first" : (CELL_CLASS[c.key] || "").replace("nowrap", "")}">${c.label}</th>`).join("") + "</tr>";
+      $("tableBody").innerHTML = slice.map((r) =>
+        "<tr>" + cols.map((c, i) => `<td class="${i === 0 ? "t-first" : CELL_CLASS[c.key] || ""}">${cellInner(c.key, r)}</td>`).join("") + "</tr>").join("");
+      $("cardList").innerHTML = slice.map(cardHtml).join("");
 
-          let checkBadgeClass = "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
-          if (r.isUnchecked) checkBadgeClass = "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
-          else if (r.checkStatus !== "ตรง") checkBadgeClass = "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
-
-          const diffClass = r.diffPcs > 0 ? "text-blue-600 font-semibold" : (r.diffPcs < 0 ? "text-rose-600 font-semibold" : "text-slate-500");
-
-          return `
-            <tr class="hover:bg-slate-50/80 transition-colors">
-              <td class="whitespace-nowrap px-3 py-2.5 text-center tabular-nums text-slate-400">${rowNum}</td>
-              <td class="px-3 py-2.5 font-medium text-slate-900">${escapeHtml(r.product)}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-slate-600">${escapeHtml(r.barcode)}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-center text-slate-600">${escapeHtml(r.wh)}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-center text-slate-600">${escapeHtml(r.lot || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-center tabular-nums text-slate-700">${escapeHtml(r.expDisplay || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums font-semibold ${r.daysLeft !== null && r.daysLeft < 0 ? "text-rose-600" : "text-slate-800"}">${r.daysLeft !== null ? r.daysLeft : "—"}</td>
-              <td class="${extraCls}whitespace-nowrap px-3 py-2.5 text-slate-700">${escapeHtml(r.lotCountText || "—")}</td>
-              <td class="${extraCls}whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-700">${r.lotCountPcs !== null ? r.lotCountPcs.toLocaleString() : "—"}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-slate-700">${escapeHtml(r.stockText || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-slate-700">${escapeHtml(r.totalCountText || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-center">
-                <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${checkBadgeClass}">${escapeHtml(r.checkStatus || "—")}</span>
-              </td>
-              <td class="${extraCls}whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-700">${r.stockPcs !== null ? r.stockPcs.toLocaleString() : "—"}</td>
-              <td class="${extraCls}whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-700">${r.totalCountPcs !== null ? r.totalCountPcs.toLocaleString() : "—"}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${diffClass}">${r.diffPcs !== null ? (r.diffPcs > 0 ? "+" + r.diffPcs : r.diffPcs) : "—"}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-center tabular-nums text-slate-600">${escapeHtml(r.checkDisplay || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-slate-600">${escapeHtml(r.checker || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-slate-700">${escapeHtml(r.remainingText || "—")}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-center">
-                ${r.expiryStatus ? `<span class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${expBadgeClass}">${escapeHtml(r.expiryStatus)}</span>` : `<span class="text-slate-400">—</span>`}
-              </td>
-              <td class="px-3 py-2.5 text-slate-700">${escapeHtml(r.vendor || "—")}</td>
-            </tr>
-          `;
-        }).join("");
+      const empty = $("emptyState");
+      empty.hidden = total > 0;
+      if (total === 0) {
+        empty.innerHTML = state.rows.length === 0
+          ? '<p>ยังไม่มีข้อมูล</p><button type="button" class="btn btn-primary" data-act="import">นำเข้าไฟล์</button>'
+          : '<p>ไม่พบรายการที่ตรงกับตัวกรอง</p><button type="button" class="btn" data-act="reset">ล้างตัวกรอง</button>';
       }
 
       const end = Math.min(start + state.pageSize, total);
-      document.getElementById("tableCountInfo").textContent = total > 0
-        ? `แสดง ${start + 1}–${end} จาก ${total.toLocaleString()} รายการ`
-        : "แสดง 0 รายการ";
-      document.getElementById("pageIndicator").textContent = `${state.page} / ${totalPages}`;
-      document.getElementById("btnPrevPage").disabled = state.page <= 1;
-      document.getElementById("btnNextPage").disabled = state.page >= totalPages;
+      $("tableCountInfo").textContent = total > 0 ? `แสดง ${start + 1}–${end} จาก ${total.toLocaleString()} รายการ` : "ไม่มีรายการ";
+      $("pageIndicator").textContent = `${state.page} / ${totalPages}`;
+      $("btnPrevPage").disabled = state.page <= 1;
+      $("btnNextPage").disabled = state.page >= totalPages;
     }
 
     function renderAll() {
       normalizeRows();
       renderMeta();
-      renderKPIs();
-      renderCharts();
+      renderSummary();
+      renderUrgent();
       renderVendorOptions();
-      renderFilterTabs();
+      renderFilterState();
       renderTable();
     }
 
-    function handleExcelUpload(file, type) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
+    function resetFilters() {
+      state.filter = "all"; state.vendor = "all"; state.search = "";
+      $("searchInput").value = "";
+      state.page = 1;
+      renderVendorOptions(); renderFilterState(); renderTable();
+    }
+
+    /* ---------- import ---------- */
+    function readWorkbook(file) {
+      return new Promise((resolve, reject) => {
+        if (typeof XLSX === "undefined") { reject(new Error("xlsx-missing")); return; }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("read"));
+        reader.onload = (e) => {
+          try { resolve(XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: false })); }
+          catch (err) { reject(err); }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function detectType(file, wb) {
+      const name = file.name.toLowerCase();
+      if (name.includes("ยังไม่เช็ค") || name.includes("unchecked")) return "unchecked";
+      if (name.includes("เช็คสต็อก") || name.includes("เช็คสต๊อก")) return "checked";
+      if (wb.SheetNames.includes("ยังไม่เช็ค") && !wb.SheetNames.includes("รายการสินค้า")) return "unchecked";
+      return "checked";
+    }
+
+    function ingest(wb, file, type) {
+      const other = (n) => wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0];
+      const sheetName = type === "checked"
+        ? (wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : other())
+        : (wb.SheetNames.includes("ยังไม่เช็ค") ? "ยังไม่เช็ค" : other());
+      const ws = wb.Sheets[sheetName];
+      if (!ws) throw new Error("no-sheet");
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+      const headers = aoa[0] || [];
+      const rows = aoa.slice(1).filter((r) => r && r[0] !== null && r[0] !== undefined && String(r[0]).trim() !== "");
+
+      const meta = {};
+      if (wb.SheetNames.includes("ตัวกรอง")) {
+        XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null })
+          .forEach((r) => { if (r && r[0]) meta[String(r[0]).trim()] = r[1]; });
+      }
+
+      if (state.isSample) {
+        // อย่าให้ไฟล์จริงปนกับข้อมูลตัวอย่าง
+        state.checkedRaw = state.uncheckedRaw = null;
+        state.checkedMeta = state.uncheckedMeta = {};
+        state.checkedFileName = state.uncheckedFileName = "";
+        state.isSample = false;
+      }
+      if (type === "checked") {
+        state.checkedRaw = { headers, rows, meta }; state.checkedMeta = meta; state.checkedFileName = file.name;
+      } else {
+        state.uncheckedRaw = { headers, rows, meta }; state.uncheckedMeta = meta; state.uncheckedFileName = file.name;
+      }
+      return rows.length;
+    }
+
+    async function importFiles(files, forcedType) {
+      const list = [...files].filter(Boolean);
+      if (!list.length) return;
+      const ok = [], fail = [];
+      for (const f of list) {
+        if (!/\.xlsx?$/i.test(f.name)) { fail.push(f.name); continue; }
         try {
-          const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: "array", cellDates: false });
-          const targetSheetName = type === "checked"
-            ? (wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : wb.SheetNames.find(s => s !== "ตัวกรอง") || wb.SheetNames[0])
-            : (wb.SheetNames.includes("ยังไม่เช็ค") ? "ยังไม่เช็ค" : wb.SheetNames.find(s => s !== "ตัวกรอง") || wb.SheetNames[0]);
-
-          const ws = wb.Sheets[targetSheetName];
-          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
-          const headers = aoa[0] || [];
-          const rows = aoa.slice(1).filter(r => r && r[0] !== null && r[0] !== undefined && String(r[0]).trim() !== "");
-
-          const meta = {};
-          if (wb.SheetNames.includes("ตัวกรอง")) {
-            const mws = wb.Sheets["ตัวกรอง"];
-            const maoa = XLSX.utils.sheet_to_json(mws, { header: 1, defval: null });
-            maoa.forEach(r => {
-              if (r && r[0]) meta[String(r[0]).trim()] = r[1];
-            });
-          }
-
-          if (type === "checked") {
-            state.checkedRaw = { headers, rows, meta };
-            state.checkedMeta = meta;
-            state.checkedFileName = file.name;
-          } else {
-            state.uncheckedRaw = { headers, rows, meta };
-            state.uncheckedMeta = meta;
-            state.uncheckedFileName = file.name;
-          }
-          state.isSample = false;
-          state.page = 1;
-          renderAll();
-          showToast(`นำเข้าไฟล์ ${file.name} สำเร็จ (${rows.length} บรรทัด)`);
+          const wb = await readWorkbook(f);
+          const type = forcedType || detectType(f, wb);
+          const n = ingest(wb, f, type);
+          ok.push(`${f.name} → ${type === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
         } catch (err) {
-          showToast("ไม่สามารถอ่านไฟล์ Excel ได้ กรุณาตรวจสอบรูปแบบไฟล์ .xlsx");
+          fail.push(err && err.message === "xlsx-missing" ? "โหลดตัวอ่าน Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต" : f.name);
         }
-      };
-      reader.readAsArrayBuffer(file);
+      }
+      if (ok.length) { state.page = 1; renderAll(); }
+      if (ok.length && !fail.length) showToast(`นำเข้าสำเร็จ: ${ok.join(", ")}`);
+      else if (ok.length) showToast(`นำเข้าได้ ${ok.length} ไฟล์ · อ่านไม่ได้: ${fail.join(", ")}`);
+      else showToast(`อ่านไฟล์ไม่ได้: ${fail.join(", ")} (ต้องเป็น .xlsx)`);
     }
 
-    function setupDropzone(dropId, inputId, type) {
-      const drop = document.getElementById(dropId);
-      const input = document.getElementById(inputId);
-      drop.addEventListener("click", () => input.click());
-      input.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files[0]) {
-          handleExcelUpload(e.target.files[0], type);
-          input.value = "";
-        }
-      });
-      drop.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        drop.classList.add("dropzone-active");
-      });
-      drop.addEventListener("dragleave", () => {
-        drop.classList.remove("dropzone-active");
-      });
-      drop.addEventListener("drop", (e) => {
-        e.preventDefault();
-        drop.classList.remove("dropzone-active");
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-          handleExcelUpload(e.dataTransfer.files[0], type);
-        }
-      });
-    }
-
+    /* ---------- export ---------- */
     function buildExportRows(list) {
-      const headers = [
-        "สินค้า", "รหัส/บาร์โค้ด", "คลัง", "Lot", "วันหมดอายุ", "เหลือ (วัน)",
-        "นับ Lot นี้", "นับ Lot นี้ (ชิ้น)", "สต็อก", "นับรวม", "สถานะ",
-        "สต็อก (ชิ้น)", "นับรวม (ชิ้น)", "ต่าง (ชิ้น)", "วันที่เช็ค", "ผู้เช็ค",
-        "อายุคงเหลือ", "สถานะหมดอายุ", "Vendor"
-      ];
-      const data = list.map(r => [
-        r.product,
-        r.barcode,
-        r.wh,
-        r.lot,
-        r.expDisplay,
-        r.daysLeft,
-        r.lotCountText,
-        r.lotCountPcs,
-        r.stockText,
-        r.totalCountText,
-        r.checkStatus,
-        r.stockPcs,
-        r.totalCountPcs,
-        r.diffPcs,
-        r.checkDisplay,
-        r.checker,
-        r.remainingText,
-        r.expiryStatus,
-        r.vendor
-      ]);
-      return [headers, ...data];
+      const headers = ["สินค้า", "รหัส/บาร์โค้ด", "คลัง", "Lot", "วันหมดอายุ", "เหลือ (วัน)", "นับ Lot นี้", "นับ Lot นี้ (ชิ้น)", "สต็อก", "นับรวม", "สถานะ", "สต็อก (ชิ้น)", "นับรวม (ชิ้น)", "ต่าง (ชิ้น)", "วันที่เช็ค", "ผู้เช็ค", "อายุคงเหลือ", "สถานะหมดอายุ", "Vendor"];
+      return [headers, ...list.map((r) => [r.product, r.barcode, r.wh, r.lot, r.expDisplay, r.daysLeft, r.lotCountText, r.lotCountPcs, r.stockText, r.totalCountText, r.checkStatus, r.stockPcs, r.totalCountPcs, r.diffPcs, r.checkDisplay, r.checker, r.remainingText, r.expiryStatus, r.vendor])];
+    }
+
+    function stamp() {
+      const n = new Date();
+      return `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, "0")}${String(n.getDate()).padStart(2, "0")}`;
     }
 
     function exportExcel() {
+      if (typeof XLSX === "undefined") { showToast("โหลดตัวส่งออก Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต"); return; }
       const list = getFilteredRows();
-      if (list.length === 0) {
-        showToast("ไม่มีข้อมูลสำหรับส่งออก");
-        return;
-      }
+      if (!list.length) { showToast("ไม่มีข้อมูลสำหรับส่งออก"); return; }
+      const rows = state.rows;
       const wb = XLSX.utils.book_new();
-      const wsData = XLSX.utils.aoa_to_sheet(buildExportRows(list));
-      XLSX.utils.book_append_sheet(wb, wsData, "Stock Expiry Date");
-
-      const summaryRows = [
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(buildExportRows(list)), "Stock Expiry Date");
+      const count = (b) => rows.filter((r) => r.expiryBucket === b).length;
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
         ["หัวข้อสรุป", "จำนวน"],
-        ["รายการทั้งหมด (บรรทัด)", state.rows.length],
-        ["เช็คแล้ว (บรรทัด)", state.rows.filter(r => !r.isUnchecked).length],
-        ["ยังไม่เช็ค (บรรทัด)", state.rows.filter(r => r.isUnchecked).length],
-        ["😡 หมดอายุ", state.rows.filter(r => r.expiryBucket === "expired").length],
-        [`🔥 ควรจัดโปร (<= ${state.promoDays} วัน)`, state.rows.filter(r => r.expiryBucket === "promo").length],
-        [`⚡ขายช้า⚡ (${state.promoDays + 1}-${state.slowDays} วัน)`, state.rows.filter(r => r.expiryBucket === "slow").length],
-        ["🟢 ปกติ", state.rows.filter(r => r.expiryBucket === "normal").length],
-        ["⚠️ สต็อกไม่ตรง (ต่าง != 0)", state.rows.filter(r => r.diffPcs !== null && r.diffPcs !== 0).length]
-      ];
-      const wsSum = XLSX.utils.aoa_to_sheet(summaryRows);
-      XLSX.utils.book_append_sheet(wb, wsSum, "สรุปตัวเลข");
+        ["รายการทั้งหมด (บรรทัด)", rows.length],
+        ["เช็คแล้ว (บรรทัด)", rows.filter((r) => !r.isUnchecked).length],
+        ["ยังไม่เช็ค (บรรทัด)", rows.filter((r) => r.isUnchecked).length],
+        ["😡 หมดอายุ", count("expired")],
+        [`🔥 ควรจัดโปร (<= ${state.promoDays} วัน)`, count("promo")],
+        [`⚡ขายช้า⚡ (${state.promoDays + 1}-${state.slowDays} วัน)`, count("slow")],
+        ["🟢 ปกติ", count("normal")],
+        ["⚠️ สต็อกไม่ตรง (ต่าง != 0)", rows.filter(hasDiff).length]
+      ]), "สรุปตัวเลข");
+      const wh = (safeStr(state.checkedMeta["คลัง"]) || "W3").split(" ")[0];
+      XLSX.writeFile(wb, `Stock_Expiry_Summary_${wh}_${stamp()}.xlsx`);
+      showToast(`ส่งออก Excel ${list.length.toLocaleString()} รายการแล้ว`);
+    }
 
-      const wh = (state.checkedMeta["คลัง"] || "W3").split(" ")[0];
-      XLSX.writeFile(wb, `Stock_Expiry_Summary_${wh}.xlsx`);
-      showToast("ส่งออกไฟล์ Excel (.xlsx) เรียบร้อยแล้ว");
+    function csvCell(cell) {
+      let s = cell === null || cell === undefined ? "" : String(cell);
+      if (typeof cell === "string" && /^[=+@]/.test(s)) s = "'" + s; // กันสูตรใน Excel
+      return `"${s.replace(/"/g, '""')}"`;
     }
 
     function exportCsv() {
       const list = getFilteredRows();
-      if (list.length === 0) {
-        showToast("ไม่มีข้อมูลสำหรับส่งออก");
-        return;
-      }
-      const aoa = buildExportRows(list);
-      const csvContent = "﻿" + aoa.map(row =>
-        row.map(cell => {
-          const s = cell === null || cell === undefined ? "" : String(cell);
-          return `"${s.replace(/"/g, '""')}"`;
-        }).join(",")
-      ).join("\r\n");
-
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
+      if (!list.length) { showToast("ไม่มีข้อมูลสำหรับส่งออก"); return; }
+      const csv = "﻿" + buildExportRows(list).map((row) => row.map(csvCell).join(",")).join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = "Stock_Expiry_Summary.csv";
+      a.download = `Stock_Expiry_Summary_${stamp()}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast("ส่งออกไฟล์ CSV เรียบร้อยแล้ว");
+      showToast(`ส่งออก CSV ${list.length.toLocaleString()} รายการแล้ว`);
     }
 
+    /* ---------- data actions ---------- */
     function loadSampleData() {
       state.checkedRaw = SAMPLE_DATA.checked;
       state.uncheckedRaw = SAMPLE_DATA.unchecked;
       state.checkedMeta = SAMPLE_DATA.checked.meta || {};
       state.uncheckedMeta = SAMPLE_DATA.unchecked.meta || {};
-      state.checkedFileName = "";
-      state.uncheckedFileName = "";
+      state.checkedFileName = state.uncheckedFileName = "";
       state.isSample = true;
-      state.filter = "all";
-      state.vendor = "all";
-      state.search = "";
-      document.getElementById("searchInput").value = "";
+      state.filter = "all"; state.vendor = "all"; state.search = "";
+      $("searchInput").value = "";
       state.page = 1;
       renderAll();
     }
 
     function clearAllData() {
-      state.checkedRaw = null;
-      state.uncheckedRaw = null;
-      state.checkedMeta = {};
-      state.uncheckedMeta = {};
-      state.checkedFileName = "";
-      state.uncheckedFileName = "";
+      if (!window.confirm("ล้างข้อมูลทั้งหมดที่โหลดอยู่?")) return;
+      state.checkedRaw = state.uncheckedRaw = null;
+      state.checkedMeta = state.uncheckedMeta = {};
+      state.checkedFileName = state.uncheckedFileName = "";
       state.isSample = false;
+      state.filter = "all"; state.vendor = "all"; state.search = "";
+      $("searchInput").value = "";
       state.page = 1;
       renderAll();
-      showToast("ล้างข้อมูลเรียบร้อย — สามารถลากไฟล์ .xlsx มาวางใหม่ได้ทันที");
+      showToast("ล้างข้อมูลแล้ว กด “นำเข้าไฟล์” เพื่อโหลดไฟล์ใหม่");
+    }
+
+    /* ---------- UI wiring ---------- */
+    function closeMenus() {
+      document.querySelectorAll(".menu").forEach((m) => { m.hidden = true; });
+      document.querySelectorAll("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+    }
+
+    function setFilter(key) {
+      state.filter = state.filter === key && key !== "all" ? "all" : key;
+      state.page = 1;
+      renderFilterState();
+      renderTable();
+    }
+
+    function scrollToTable() {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      $("tablePanel").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
+
+    function applyThreshold() {
+      const promo = parseInt($("inputPromoDays").value, 10);
+      const slow = parseInt($("inputSlowDays").value, 10);
+      if (isNaN(promo) || isNaN(slow) || promo < 1 || slow <= promo) {
+        showToast("ค่าขายช้าต้องมากกว่าค่าควรจัดโปร (อย่างน้อย 1 วัน)");
+        $("inputPromoDays").value = state.promoDays;
+        $("inputSlowDays").value = state.slowDays;
+        return;
+      }
+      state.promoDays = promo; state.slowDays = slow;
+      store.set("sx.promo", promo); store.set("sx.slow", slow);
+      renderAll();
+    }
+
+    function wireEvents() {
+      /* dropdown menus */
+      document.querySelectorAll("[data-menu]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const menu = $(btn.dataset.menu);
+          const willOpen = menu.hidden;
+          closeMenus();
+          if (willOpen) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); }
+        });
+      });
+      document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) closeMenus(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
+
+      $("btnExportXlsx").addEventListener("click", () => { closeMenus(); exportExcel(); });
+      $("btnExportCsv").addEventListener("click", () => { closeMenus(); exportCsv(); });
+      $("btnLoadSample").addEventListener("click", () => { closeMenus(); loadSampleData(); showToast("โหลดข้อมูลตัวอย่างแล้ว"); });
+      $("btnClearAll").addEventListener("click", () => { closeMenus(); clearAllData(); });
+      $("inputPromoDays").addEventListener("change", applyThreshold);
+      $("inputSlowDays").addEventListener("change", applyThreshold);
+
+      /* import dialog */
+      const dlg = $("importDialog");
+      $("btnImport").addEventListener("click", () => dlg.showModal());
+      $("btnCloseDialog").addEventListener("click", () => dlg.close());
+      $("btnDoneDialog").addEventListener("click", () => dlg.close());
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => $(b.dataset.pick).click()));
+      [["inputChecked", "checked"], ["inputUnchecked", "unchecked"]].forEach(([id, type]) => {
+        $(id).addEventListener("change", (e) => { importFiles(e.target.files, type); e.target.value = ""; });
+      });
+
+      /* drag & drop anywhere */
+      const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+      ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => {
+        if (hasFiles(e)) { e.preventDefault(); document.body.classList.add("dragging"); }
+      }));
+      document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+      document.addEventListener("drop", (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        document.body.classList.remove("dragging");
+        importFiles(e.dataTransfer.files);
+      });
+
+      /* summary shortcuts */
+      document.querySelectorAll("[data-set-filter]").forEach((el) => {
+        el.addEventListener("click", () => { setFilter(el.dataset.setFilter); scrollToTable(); });
+      });
+
+      /* urgent list */
+      $("urgentList").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-urgent]");
+        if (!b) return;
+        const r = state.urgent[parseInt(b.dataset.urgent, 10)];
+        if (!r) return;
+        state.filter = "all"; state.vendor = "all"; state.page = 1;
+        state.search = r.barcode || r.product;
+        $("searchInput").value = state.search;
+        renderVendorOptions(); renderFilterState(); renderTable();
+        scrollToTable();
+      });
+
+      /* toolbar */
+      $("searchInput").addEventListener("input", (e) => { state.search = e.target.value; state.page = 1; renderTable(); });
+      $("filterSelect").addEventListener("change", (e) => { state.filter = e.target.value; state.page = 1; renderFilterState(); renderTable(); });
+      $("vendorSelect").addEventListener("change", (e) => { state.vendor = e.target.value; state.page = 1; renderTable(); });
+      $("sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; state.page = 1; renderTable(); });
+      $("colMenu").addEventListener("change", (e) => {
+        const key = e.target.dataset.col;
+        if (!key) return;
+        state.cols = e.target.checked ? [...new Set([...state.cols, key])] : state.cols.filter((k) => k !== key);
+        store.set("sx.cols", state.cols);
+        renderTable();
+      });
+
+      /* empty state actions */
+      $("emptyState").addEventListener("click", (e) => {
+        const act = e.target.closest("[data-act]");
+        if (!act) return;
+        if (act.dataset.act === "import") $("importDialog").showModal();
+        else resetFilters();
+      });
+
+      /* pager */
+      $("pageSizeSelect").addEventListener("change", (e) => { state.pageSize = parseInt(e.target.value, 10) || 50; state.page = 1; renderTable(); });
+      $("btnPrevPage").addEventListener("click", () => { if (state.page > 1) { state.page--; renderTable(); } });
+      $("btnNextPage").addEventListener("click", () => { state.page++; renderTable(); });
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      if (window.lucide) lucide.createIcons();
-
-      setupDropzone("dropChecked", "inputChecked", "checked");
-      setupDropzone("dropUnchecked", "inputUnchecked", "unchecked");
-
-      document.getElementById("btnLoadSample").addEventListener("click", () => {
-        loadSampleData();
-        showToast("โหลดข้อมูลตัวอย่าง W3 (01/12/2569) แล้ว");
-      });
-      document.getElementById("btnClearAll").addEventListener("click", clearAllData);
-      document.getElementById("btnExportXlsx").addEventListener("click", exportExcel);
-      document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
-
-      document.querySelectorAll(".filter-tab").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.filter = btn.dataset.filter;
-          state.page = 1;
-          renderFilterTabs();
-          renderTable();
-        });
-      });
-
-      document.querySelectorAll(".kpi-card").forEach(card => {
-        card.addEventListener("click", () => {
-          state.filter = card.dataset.kpiFilter;
-          state.page = 1;
-          renderFilterTabs();
-          renderTable();
-        });
-      });
-
-      document.getElementById("searchInput").addEventListener("input", (e) => {
-        state.search = e.target.value;
-        state.page = 1;
-        renderTable();
-      });
-
-      document.getElementById("btnToggleExtraCols").addEventListener("click", (e) => {
-        state.showExtraCols = !state.showExtraCols;
-        const btn = e.currentTarget;
-        btn.className = state.showExtraCols
-          ? "inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
-          : "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100";
-        btn.querySelector("span").textContent = state.showExtraCols ? "ซ่อนคอลัมน์ชิ้น" : "แสดงคอลัมน์ชิ้น";
-        renderTable();
-      });
-
-      document.getElementById("vendorSelect").addEventListener("change", (e) => {
-        state.vendor = e.target.value;
-        state.page = 1;
-        renderTable();
-      });
-
-      document.getElementById("sortSelect").addEventListener("change", (e) => {
-        state.sort = e.target.value;
-        state.page = 1;
-        renderTable();
-      });
-
-      document.getElementById("inputPromoDays").addEventListener("change", (e) => {
-        const val = parseInt(e.target.value, 10);
-        if (!isNaN(val) && val >= 1) {
-          state.promoDays = val;
-          renderAll();
-        }
-      });
-
-      document.getElementById("inputSlowDays").addEventListener("change", (e) => {
-        const val = parseInt(e.target.value, 10);
-        if (!isNaN(val) && val >= 1) {
-          state.slowDays = val;
-          renderAll();
-        }
-      });
-
-      document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
-        state.pageSize = parseInt(e.target.value, 10) || 50;
-        state.page = 1;
-        renderTable();
-      });
-
-      document.getElementById("btnPrevPage").addEventListener("click", () => {
-        if (state.page > 1) {
-          state.page--;
-          renderTable();
-        }
-      });
-
-      document.getElementById("btnNextPage").addEventListener("click", () => {
-        state.page++;
-        renderTable();
-      });
-
+      $("inputPromoDays").value = state.promoDays;
+      $("inputSlowDays").value = state.slowDays;
+      if (window.matchMedia("(min-width: 900px)").matches) $("urgentPanel").open = true;
+      renderColumnMenu();
+      wireEvents();
       loadSampleData();
     });
   </script>
