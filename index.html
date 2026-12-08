@@ -482,11 +482,16 @@
       return `${dd}/${mm}/${dateObj.getUTCFullYear() + 543}`;
     }
 
-    function diffDays(expDate, checkDate) {
+    /* วันที่ปัจจุบัน (เวลาไทย) เป็น UTC midnight เพื่อเทียบกับวันหมดอายุ */
+    function todayUTC() {
+      const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-");
+      return new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)));
+    }
+
+    /* อายุคงเหลือ = วันหมดอายุ - วันนี้ (เรียลไทม์) ไม่ผูกกับวันที่เช็คอีกต่อไป */
+    function diffDays(expDate) {
       if (!expDate) return null;
-      const now = new Date();
-      const ref = checkDate || new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-      return Math.round((expDate.getTime() - ref.getTime()) / 86400000);
+      return Math.round((expDate.getTime() - todayUTC().getTime()) / 86400000);
     }
 
     const safeStr = (v) => (v === null || v === undefined ? "" : String(v).trim());
@@ -527,7 +532,7 @@
           const expDate = parseAnyDate(expRaw);
           const dateRaw = r[cDate] || (!isUnchecked ? fallbackCheckDateStr : "");
           const checkDate = parseAnyDate(dateRaw);
-          const d = diffDays(expDate, checkDate);
+          const d = diffDays(expDate);
 
           let bucket = isUnchecked ? "unchecked" : "none";
           let remainingText = "";
@@ -825,6 +830,18 @@
       renderFilterState();
       renderTable();
     }
+
+    /* รีเฟรชอายุคงเหลืออัตโนมัติเมื่อข้ามวัน (เปิดหน้าค้างไว้ข้ามคืน / กลับมาที่แท็บ) */
+    let lastRenderDay = todayUTC().getTime();
+    function refreshIfDayChanged() {
+      const t = todayUTC().getTime();
+      if (t !== lastRenderDay && state.rows && state.rows.length) {
+        lastRenderDay = t;
+        renderAll();
+      }
+    }
+    setInterval(refreshIfDayChanged, 60 * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfDayChanged(); });
 
     function resetFilters() {
       state.filter = "all"; state.vendor = "all"; state.search = "";
