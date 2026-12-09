@@ -145,10 +145,12 @@
     select.sel { appearance: none; -webkit-appearance: none; padding-right: 30px; text-overflow: ellipsis; background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%235d6e73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; }
     .selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .selects .vendor { grid-column: 1 / -1; }
+    .btn-clear:disabled { opacity: .45; cursor: default; }
+    .btn-clear:not(:disabled) { color: var(--danger, #b42318); border-color: currentColor; cursor: pointer; }
     .cols-menu { display: none; }
     @media (min-width: 600px) { .selects { grid-template-columns: repeat(3, minmax(0, 1fr)); } .selects .vendor { grid-column: auto; } }
     @media (min-width: 900px) {
-      .toolbar { grid-template-columns: minmax(220px, 1fr) auto auto; align-items: center; }
+      .toolbar { grid-template-columns: minmax(220px, 1fr) auto auto auto; align-items: center; }
       .selects { grid-template-columns: repeat(3, 190px); }
       .cols-menu { display: block; }
     }
@@ -318,6 +320,10 @@
           </select>
           <select id="vendorSelect" class="sel vendor" aria-label="กรองตาม Vendor"></select>
         </div>
+        <button type="button" id="btnClearFilters" class="btn btn-clear" disabled title="ล้างการค้นหาและตัวกรองทั้งหมด">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          ล้างกรอง
+        </button>
         <div class="menu-wrap cols-menu">
           <button type="button" class="btn" data-menu="colMenu" aria-haspopup="true" aria-expanded="false">คอลัมน์ <span class="chev"></span></button>
           <div id="colMenu" class="menu" hidden></div>
@@ -792,6 +798,7 @@
     }
 
     function renderTable() {
+      updateClearBtn();
       const filtered = getFilteredRows();
       const total = filtered.length;
       const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
@@ -844,10 +851,16 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfDayChanged(); });
 
     function resetFilters() {
-      state.filter = "all"; state.vendor = "all"; state.search = "";
+      state.filter = "all"; state.vendor = "all"; state.search = ""; state.sort = "original";
       $("searchInput").value = "";
+      $("sortSelect").value = "original";
       state.page = 1;
       renderVendorOptions(); renderFilterState(); renderTable();
+    }
+
+    function updateClearBtn() {
+      const b = $("btnClearFilters");
+      if (b) b.disabled = !(state.search.trim() || state.filter !== "all" || state.vendor !== "all" || state.sort !== "original");
     }
 
     /* ---------- import ---------- */
@@ -1104,6 +1117,7 @@
       });
 
       /* toolbar */
+      $("btnClearFilters").addEventListener("click", resetFilters);
       $("searchInput").addEventListener("input", (e) => { state.search = e.target.value; state.page = 1; renderTable(); });
       $("filterSelect").addEventListener("change", (e) => { state.filter = e.target.value; state.page = 1; renderFilterState(); renderTable(); });
       $("vendorSelect").addEventListener("change", (e) => { state.vendor = e.target.value; state.page = 1; renderTable(); });
