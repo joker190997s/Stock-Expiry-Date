@@ -442,6 +442,12 @@
       -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
       box-shadow: 0 14px 34px -10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.25);
     }
+    .status-editor { display:grid; gap:8px; min-width:280px; }
+    .status-row { display:grid; grid-template-columns:minmax(90px,1fr) 105px 34px auto auto; gap:5px; align-items:center; }
+    .status-row input { min-width:0; max-width:100%; }
+    .status-row .status-days { width:48px; }
+    .status-row .status-color { width:32px; height:30px; padding:2px; }
+    .status-row button { font-size:12px; padding:6px; }
     .drop-overlay { background: rgba(14, 107, 104, .55); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
 
     @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -471,9 +477,9 @@
         <div class="menu-wrap">
           <button type="button" class="btn btn-icon" data-menu="moreMenu" aria-haspopup="true" aria-expanded="false" aria-label="เมนูเพิ่มเติม">⋯</button>
           <div id="moreMenu" class="menu" hidden>
-            <div class="menu-title">เกณฑ์วันหมดอายุ</div>
-            <label class="threshold"><span>ควรจัดโปร ≤ (วัน)</span><input id="inputPromoDays" type="number" inputmode="numeric" min="1" max="365" value="75" /></label>
-            <label class="threshold"><span>ขายช้า ≤ (วัน)</span><input id="inputSlowDays" type="number" inputmode="numeric" min="1" max="365" value="90" /></label>
+            <div class="menu-title">จัดการสถานะวันหมดอายุ</div>
+            <div id="statusEditor" class="status-editor"></div>
+            <button id="btnAddStatus" type="button">＋ เพิ่มสถานะใหม่</button>
             <hr />
             <button id="btnLoadSample" type="button">โหลดข้อมูลตัวอย่าง</button>
             <button id="btnClearAll" type="button" class="danger">ล้างข้อมูลทั้งหมด</button>
@@ -635,9 +641,20 @@
       { key: "checker", label: "ผู้เช็ค" }
     ];
     const CELL_CLASS = { exp: "c-center nowrap", days: "nowrap", lotQty: "nowrap", stock: "nowrap", count: "nowrap", diff: "num nowrap", check: "nowrap", wh: "c-center nowrap", lotCount: "nowrap", lotPcs: "num", stockPcs: "num", countPcs: "num", checkDate: "c-center nowrap", checker: "nowrap" };
-    const BUCKET_LABEL = { expired: "หมดอายุ", promo: "ควรจัดโปร", slow: "ขายช้า", normal: "ปกติ", unchecked: "ยังไม่เช็ค" };
-    const BUCKET_EXPORT = { expired: "😡 หมดอายุ", promo: "🔥 ควรจัดโปร", slow: "⚡ขายช้า⚡", normal: "🟢 ปกติ" };
-    const FILTERS = [["all", "ทุกสถานะ"], ["expired", "หมดอายุ"], ["promo", "ควรจัดโปร"], ["slow", "ขายช้า"], ["normal", "ปกติ"], ["unchecked", "ยังไม่เช็ค"], ["diff", "สต็อกไม่ตรง"]];
+    const DEFAULT_STATUSES = [
+      { id: "promo", name: "ควรจัดโปร", maxDays: 75, color: "#e87924" },
+      { id: "slow", name: "ขายช้า", maxDays: 90, color: "#d6a516" },
+      { id: "normal", name: "ปกติ", maxDays: 3650, color: "#23845b" }
+    ];
+    const BUCKET_LABEL = { expired: "หมดอายุ", unchecked: "ยังไม่เช็ค" };
+    const BUCKET_EXPORT = { expired: "😡 หมดอายุ" };
+    let expiryStatuses = store.get("sx.statuses", DEFAULT_STATUSES);
+    if (!Array.isArray(expiryStatuses) || !expiryStatuses.length) expiryStatuses = DEFAULT_STATUSES.map(x => ({...x}));
+    function refreshStatusMaps() {
+      expiryStatuses.forEach(x => { BUCKET_LABEL[x.id] = x.name; BUCKET_EXPORT[x.id] = x.name; });
+    }
+    refreshStatusMaps();
+    function getFilters() { return [["all", "ทุกสถานะ"], ["expired", "หมดอายุ"], ...expiryStatuses.map(x => [x.id, x.name]), ["unchecked", "ยังไม่เช็ค"], ["diff", "สต็อกไม่ตรง"]]; }
 
     const store = {
       get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -771,7 +788,7 @@
           let bucket = isUnchecked ? "unchecked" : "none";
           let remainingText = "";
           if (d !== null) {
-            bucket = d < 0 ? "expired" : d <= state.promoDays ? "promo" : d <= state.slowDays ? "slow" : "normal";
+            bucket = d < 0 ? "expired" : (expiryStatuses.find(x => d <= Number(x.maxDays)) || expiryStatuses[expiryStatuses.length - 1]).id;
             remainingText = d < 0 ? `📌 หมดอายุแล้ว (${Math.abs(d)} วัน)` : d <= 7 ? `⚠️ ใกล้หมดอายุ เหลือ ${d} วัน` : `✅ เหลือ ${d} วัน`;
           }
 
@@ -942,7 +959,7 @@
 
     function renderFilterState() {
       const sel = $("filterSelect");
-      sel.innerHTML = FILTERS.map(([key, label]) => {
+      sel.innerHTML = getFilters().map(([key, label]) => {
         const n = state.rows.filter((r) => matchesFilter(r, key)).length;
         return `<option value="${key}">${label}${key === "all" ? "" : ` (${n.toLocaleString()})`}</option>`;
       }).join("");
@@ -963,7 +980,10 @@
     function visibleCols() { return COLUMNS.filter((c) => c.fixed || state.cols.includes(c.key)); }
 
     function expiryBadge(r) {
-      return r.expiryBucket === "none" ? "" : `<span class="badge b-${r.expiryBucket}">${BUCKET_LABEL[r.expiryBucket]}</span>`;
+      if (r.expiryBucket === "none") return "";
+      const status = expiryStatuses.find(x => x.id === r.expiryBucket);
+      const style = status ? ` style="background:${status.color}22;color:${status.color};border:1px solid ${status.color}66"` : "";
+      return `<span class="badge b-${r.expiryBucket}"${style}>${esc(BUCKET_LABEL[r.expiryBucket] || r.expiryBucket)}</span>`;
     }
 
     function daysCell(r) {
@@ -1267,18 +1287,42 @@
       $("tablePanel").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     }
 
-    function applyThreshold() {
-      const promo = parseInt($("inputPromoDays").value, 10);
-      const slow = parseInt($("inputSlowDays").value, 10);
-      if (isNaN(promo) || isNaN(slow) || promo < 1 || slow <= promo) {
-        showToast("ค่าขายช้าต้องมากกว่าค่าควรจัดโปร (อย่างน้อย 1 วัน)");
-        $("inputPromoDays").value = state.promoDays;
-        $("inputSlowDays").value = state.slowDays;
-        return;
-      }
-      state.promoDays = promo; state.slowDays = slow;
-      store.set("sx.promo", promo); store.set("sx.slow", slow);
-      renderAll();
+    function renderStatusEditor() {
+      $("statusEditor").innerHTML = expiryStatuses.map((st, i) => `
+        <div class="status-row" data-status-row="${st.id}">
+          <input aria-label="ชื่อสถานะ" class="status-name" value="${esc(st.name)}" maxlength="24" />
+          <label>ถึง <input aria-label="จำนวนวันสูงสุด" class="status-days" type="number" min="1" max="3650" value="${Number(st.maxDays)}" ${i === expiryStatuses.length - 1 ? 'disabled title="สถานะสุดท้ายใช้กับวันที่เกินเกณฑ์ก่อนหน้า"' : ''}/> วัน</label>
+          <input aria-label="สีสถานะ" class="status-color" type="color" value="${/^#[0-9a-f]{6}$/i.test(st.color) ? st.color : '#888888'}" />
+          <button type="button" class="status-save" data-save-status="${st.id}">บันทึก</button>
+          ${i > 0 ? `<button type="button" class="status-delete danger" data-delete-status="${st.id}">ลบ</button>` : ''}
+        </div>`).join("");
+    }
+    function saveStatus(id) {
+      const row = document.querySelector(`[data-status-row="${id}"]`);
+      const st = expiryStatuses.find(x => x.id === id); if (!row || !st) return;
+      const name = row.querySelector('.status-name').value.trim();
+      const days = Number(row.querySelector('.status-days').value);
+      const color = row.querySelector('.status-color').value;
+      if (!name || (st !== expiryStatuses[expiryStatuses.length - 1] && (!Number.isInteger(days) || days < 1)) || expiryStatuses.some(x => x.id !== id && x.name === name)) { showToast('กรุณาตรวจชื่อสถานะและจำนวนวันให้ถูกต้อง'); return; }
+      st.name = name; st.color = color;
+      if (st !== expiryStatuses[expiryStatuses.length - 1]) st.maxDays = days;
+      expiryStatuses.sort((a,b) => a.maxDays - b.maxDays);
+      if (expiryStatuses.some((x,i) => i && Number(x.maxDays) <= Number(expiryStatuses[i-1].maxDays))) { showToast('จำนวนวันต้องเรียงจากน้อยไปมากและห้ามซ้ำ'); return; }
+      store.set('sx.statuses', expiryStatuses); refreshStatusMaps(); renderStatusEditor(); renderAll(); showToast('บันทึกสถานะแล้ว');
+    }
+    function addStatus() {
+      const last = expiryStatuses[expiryStatuses.length - 1];
+      const previous = expiryStatuses[expiryStatuses.length - 2];
+      const id = 'custom_' + Date.now().toString(36);
+      const max = Math.max(Number(previous?.maxDays || 0) + 30, Number(last.maxDays) - 1);
+      expiryStatuses.splice(expiryStatuses.length - 1, 0, { id, name: 'สถานะใหม่', maxDays: max, color: '#3979c6' });
+      store.set('sx.statuses', expiryStatuses); refreshStatusMaps(); renderStatusEditor();
+    }
+    function deleteStatus(id) {
+      if (expiryStatuses.length <= 2) { showToast('ต้องมีสถานะอย่างน้อย 2 สถานะ'); return; }
+      expiryStatuses = expiryStatuses.filter(x => x.id !== id); store.set('sx.statuses', expiryStatuses); refreshStatusMaps();
+      if (state.filter === id) state.filter = 'all';
+      renderStatusEditor(); renderAll();
     }
 
     function wireEvents() {
@@ -1299,8 +1343,13 @@
       $("btnExportCsv").addEventListener("click", () => { closeMenus(); exportCsv(); });
       $("btnLoadSample").addEventListener("click", () => { closeMenus(); loadSampleData(); showToast("โหลดข้อมูลตัวอย่างแล้ว"); });
       $("btnClearAll").addEventListener("click", () => { closeMenus(); clearAllData(); });
-      $("inputPromoDays").addEventListener("change", applyThreshold);
-      $("inputSlowDays").addEventListener("change", applyThreshold);
+      $("btnAddStatus").addEventListener("click", addStatus);
+      $("statusEditor").addEventListener("click", e => {
+        const save = e.target.closest('[data-save-status]');
+        const del = e.target.closest('[data-delete-status]');
+        if (save) saveStatus(save.dataset.saveStatus);
+        if (del) deleteStatus(del.dataset.deleteStatus);
+      });
 
       /* import dialog */
       const dlg = $("importDialog");
@@ -1373,8 +1422,7 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      $("inputPromoDays").value = state.promoDays;
-      $("inputSlowDays").value = state.slowDays;
+      renderStatusEditor();
       if (window.matchMedia("(min-width: 900px)").matches) $("urgentPanel").open = true;
       renderColumnMenu();
       wireEvents();
