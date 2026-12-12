@@ -479,6 +479,15 @@
     }
     @media (prefers-reduced-motion: reduce) { body::before { animation: none; } .tile, .btn, .progress { transition: none !important; } }
   </style>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Stock Expiry" />
+
 </head>
 <body>
   <header class="topbar">
@@ -1452,5 +1461,21 @@
       } else { renderAll(); }
     });
   </script>
+
+  <style>
+    #pwaInstallBtn{position:fixed;right:16px;bottom:16px;z-index:9999;display:none;border:1px solid rgba(255,255,255,.65);border-radius:999px;padding:11px 18px;background:rgba(14,107,104,.92);color:#fff;font:600 14px 'Anuphan',sans-serif;box-shadow:0 8px 28px rgba(10,80,78,.25);backdrop-filter:blur(16px);cursor:pointer}
+    #pwaInstallBtn:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
+  </style>
+  <button id="pwaInstallBtn" type="button" aria-label="ติดตั้งแอป Stock Expiry">ติดตั้งแอป</button>
+  <script>
+    (()=>{
+      let installPrompt=null; const btn=document.getElementById('pwaInstallBtn');
+      window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;btn.style.display='block';});
+      btn.addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;btn.style.display='none';});
+      window.addEventListener('appinstalled',()=>{btn.style.display='none';installPrompt=null;});
+      if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./',updateViaCache:'none'}).catch(err=>console.warn('PWA service worker:',err)));}
+    })();
+  </script>
+
 </body>
 </html>
