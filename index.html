@@ -478,6 +478,44 @@
       :root { --glass: rgba(255,255,255,.94); --glass-2: #fff; --field: #fff; }
     }
     @media (prefers-reduced-motion: reduce) { body::before { animation: none; } .tile, .btn, .progress { transition: none !important; } }
+
+    /* ---------- warehouse tabs (W3 / EW3) ---------- */
+    .tabs {
+      display: flex; gap: 6px; padding: 5px; margin: 0 0 16px; width: fit-content; max-width: 100%; overflow-x: auto;
+      border-radius: 999px; background: var(--sheen), var(--glass);
+      -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--rim); box-shadow: var(--shadow), var(--hl);
+    }
+    .tab {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: 999px;
+      background: transparent; color: var(--muted); font-weight: 600; white-space: nowrap;
+      transition: background .25s, color .25s, box-shadow .25s, transform .3s cubic-bezier(.34, 1.56, .64, 1);
+    }
+    .tab:hover { color: var(--ink); }
+    .tab:active { transform: scale(.97); }
+    .tab[aria-selected="true"] {
+      color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%), linear-gradient(135deg, #14a39c, #0b6f78);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px -8px rgba(11, 111, 120, .6);
+    }
+    .tab[data-tab="ew3"][aria-selected="true"] {
+      background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%), linear-gradient(135deg, #ec8a3d, #c9452f);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px -8px rgba(201, 69, 47, .6);
+    }
+    .tab .count { min-width: 22px; padding: 0 7px; border-radius: 999px; font-size: 12px; line-height: 20px; text-align: center; background: var(--idle-tint); }
+    .tab[aria-selected="true"] .count { background: rgba(255,255,255,.28); }
+
+    /* EW3 view */
+    .progress.static { cursor: default; }
+    .progress.static:hover, .progress.static:active { transform: none; }
+    .big.is-ok { background: linear-gradient(135deg, var(--normal-ink), #1fa56b); -webkit-background-clip: text; background-clip: text; }
+    .big.is-bad { background: none; color: var(--expired-ink); -webkit-text-fill-color: var(--expired-ink); }
+    .s-o180 { background: var(--expired-ink); } .s-o90 { background: var(--expired); }
+    .s-o0 { background: var(--promo); } .s-valid { background: var(--normal); }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 4px; font-size: 12.5px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .legend .dot { background: var(--c); }
+    .badge.b-ew-expired { background: var(--expired-tint); color: var(--expired-ink); }
+    .badge.b-ew-valid { background: var(--normal-tint); color: var(--normal-ink); }
   </style>
 
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -493,7 +531,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div>
-        <h1>สรุปการเช็คสต็อก & วันหมดอายุ</h1>
+        <h1 id="pageTitle">สรุปการเช็คสต็อก & วันหมดอายุ</h1>
         <div id="metaLine" class="meta"></div>
       </div>
       <div class="actions">
@@ -510,10 +548,12 @@
         <div class="menu-wrap">
           <button type="button" class="btn btn-icon" data-menu="moreMenu" aria-haspopup="true" aria-expanded="false" aria-label="เมนูเพิ่มเติม">⋯</button>
           <div id="moreMenu" class="menu" hidden>
-            <div class="menu-title">จัดการสถานะวันหมดอายุ</div>
-            <div id="statusEditor" class="status-editor"></div>
-            <button id="btnAddStatus" type="button">＋ เพิ่มสถานะใหม่</button>
-            <hr />
+            <div id="w3Settings">
+              <div class="menu-title">จัดการสถานะวันหมดอายุ</div>
+              <div id="statusEditor" class="status-editor"></div>
+              <button id="btnAddStatus" type="button">＋ เพิ่มสถานะใหม่</button>
+              <hr />
+            </div>
             <button id="btnClearAll" type="button" class="danger">ล้างข้อมูลทั้งหมด</button>
           </div>
         </div>
@@ -522,6 +562,12 @@
   </header>
 
   <main class="wrap">
+    <nav class="tabs" role="tablist" aria-label="เลือกคลัง">
+      <button id="tabW3" type="button" class="tab" role="tab" data-tab="w3" aria-selected="true" aria-controls="viewW3">คลัง W3</button>
+      <button id="tabEw3" type="button" class="tab" role="tab" data-tab="ew3" aria-selected="false" aria-controls="viewEw3" tabindex="-1">คลัง EW3 · ของเสีย <span id="tabEw3Count" class="count" hidden>0</span></button>
+    </nav>
+
+    <div id="viewW3" role="tabpanel" aria-labelledby="tabW3">
     <section class="summary" aria-label="สรุปภาพรวม">
       <button type="button" class="progress" data-set-filter="unchecked" title="ดูรายการที่ยังไม่เช็ค">
         <span class="t-label">ความคืบหน้าเช็คสต็อก</span>
@@ -620,6 +666,110 @@
         </div>
       </div>
     </section>
+    </div><!-- /viewW3 -->
+
+    <!-- ===================== คลัง EW3 (ของเสีย) ===================== -->
+    <div id="viewEw3" role="tabpanel" aria-labelledby="tabEw3" hidden>
+      <section class="summary" aria-label="สรุปคลัง EW3">
+        <div class="progress static">
+          <span class="t-label">ของเสียที่เช็คครบหรือไม่</span>
+          <span id="ewOkBig" class="big">—</span>
+          <span class="bar"><i id="ewOkFill"></i></span>
+          <span id="ewOkSub" class="t-sub">ตรงกับระบบ 0 / 0 SKU</span>
+          <span id="ewOkRows" class="t-sub">0 บรรทัด</span>
+        </div>
+
+        <div class="tiles-col">
+          <div class="tiles">
+            <button type="button" class="tile is-diff" data-ew-filter="all" aria-pressed="false">
+              <span class="t-label"><i class="dot"></i>สินค้าของเสีย (SKU)</span>
+              <span id="ewKpiSku" class="t-num">0</span>
+              <span id="ewKpiSkuSub" class="t-sub">0 บรรทัด</span>
+            </button>
+            <button type="button" class="tile is-diff" data-ew-filter="all" aria-pressed="false">
+              <span class="t-label"><i class="dot"></i>รวมทั้งหมด (ชิ้น)</span>
+              <span id="ewKpiPcs" class="t-num">0</span>
+              <span id="ewKpiPcsSub" class="t-sub">นับได้จริง</span>
+            </button>
+            <button type="button" class="tile is-expired" data-ew-filter="expired" aria-pressed="false">
+              <span class="t-label"><i class="dot"></i>หมดอายุแล้ว (ชิ้น)</span>
+              <span id="ewKpiExpired" class="t-num">0</span>
+              <span id="ewKpiExpiredSub" class="t-sub">0 Lot</span>
+            </button>
+            <button type="button" class="tile is-normal" data-ew-filter="valid" aria-pressed="false">
+              <span class="t-label"><i class="dot"></i>ยังไม่หมดอายุ (ชิ้น)</span>
+              <span id="ewKpiValid" class="t-num">0</span>
+              <span id="ewKpiValidSub" class="t-sub">0 Lot</span>
+            </button>
+            <button type="button" class="tile is-promo" data-ew-filter="diff" aria-pressed="false">
+              <span class="t-label"><i class="dot"></i>ไม่ตรง / ไม่ครบ</span>
+              <span id="ewKpiDiff" class="t-num">0</span>
+              <span id="ewKpiDiffSub" class="t-sub">เกิน 0 · ขาด 0</span>
+            </button>
+          </div>
+          <div id="ewDist" class="dist" role="img" aria-label="สัดส่วนอายุที่หมดแล้วของของเสีย (ตามจำนวนชิ้น)"></div>
+          <div id="ewLegend" class="legend"></div>
+        </div>
+      </section>
+
+      <details id="ewTopPanel" class="panel">
+        <summary><span>สินค้าที่หมดอายุแล้ว <small>แยกตามสินค้า · จำนวนชิ้น</small></span><span class="chev"></span></summary>
+        <ol id="ewTopList" class="urgent"></ol>
+      </details>
+
+      <section id="ewTablePanel" class="panel" aria-label="รายการของเสียคลัง EW3">
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <input id="ewSearch" type="search" placeholder="ค้นหาสินค้า บาร์โค้ด Lot" aria-label="ค้นหา" />
+          </label>
+          <div class="selects">
+            <select id="ewFilterSelect" class="sel" aria-label="กรองตามสถานะ"></select>
+            <select id="ewSortSelect" class="sel" aria-label="เรียงลำดับ">
+              <option value="original">เรียง: ตามไฟล์</option>
+              <option value="over_desc">เรียง: หมดอายุนานก่อน</option>
+              <option value="over_asc">เรียง: หมดอายุล่าสุดก่อน</option>
+              <option value="pcs_desc">เรียง: จำนวนชิ้นมากสุด</option>
+              <option value="diff_desc">เรียง: ส่วนต่างมากสุด</option>
+              <option value="name_asc">เรียง: ชื่อ ก → ฮ</option>
+            </select>
+            <select id="ewVendorSelect" class="sel vendor" aria-label="กรองตาม Vendor"></select>
+          </div>
+          <button type="button" id="btnEwClear" class="btn btn-clear" disabled title="ล้างการค้นหาและตัวกรองทั้งหมด">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+            ล้างกรอง
+          </button>
+          <div class="menu-wrap cols-menu">
+            <button type="button" class="btn" data-menu="ewColMenu" aria-haspopup="true" aria-expanded="false">คอลัมน์ <span class="chev"></span></button>
+            <div id="ewColMenu" class="menu" hidden></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead id="ewTableHead"></thead>
+            <tbody id="ewTableBody"></tbody>
+          </table>
+        </div>
+        <div id="ewCardList" class="cards"></div>
+        <div id="ewEmpty" class="empty" hidden></div>
+
+        <div class="pager">
+          <div id="ewCountInfo">แสดง 0 รายการ</div>
+          <div class="pager-ctl">
+            <select id="ewPageSize" class="sel" aria-label="จำนวนแถวต่อหน้า">
+              <option value="25">25 แถว</option>
+              <option value="50" selected>50 แถว</option>
+              <option value="100">100 แถว</option>
+              <option value="99999">ทั้งหมด</option>
+            </select>
+            <button id="btnEwPrev" type="button" class="btn">ก่อนหน้า</button>
+            <span id="ewPageIndicator">1 / 1</span>
+            <button id="btnEwNext" type="button" class="btn">ถัดไป</button>
+          </div>
+        </div>
+      </section>
+    </div><!-- /viewEw3 -->
   </main>
 
   <dialog id="importDialog" aria-labelledby="importTitle">
@@ -628,7 +778,7 @@
         <h2 id="importTitle">นำเข้าไฟล์ Excel</h2>
         <button id="btnCloseDialog" type="button" class="btn btn-icon" aria-label="ปิด">×</button>
       </div>
-      <p class="hint">ลากไฟล์ .xlsx มาวางที่หน้านี้ได้ทั้งสองไฟล์พร้อมกัน ระบบจะแยกไฟล์เช็คแล้วและยังไม่เช็คจากชื่อไฟล์ให้</p>
+      <p class="hint">ลากไฟล์ .xlsx มาวางที่หน้านี้ได้หลายไฟล์พร้อมกัน ระบบจะแยกไฟล์เช็คแล้ว / ยังไม่เช็ค ของ W3 ให้เอง และไฟล์คลัง EW3 (ของเสีย) จะเข้าแท็บ EW3 อัตโนมัติ</p>
 
       <div id="slotChecked" class="slot">
         <span class="slot-title">ไฟล์เช็คแล้ว</span>
@@ -641,6 +791,13 @@
         <span id="uncheckedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
         <button type="button" class="btn" data-pick="inputUnchecked">เลือกไฟล์</button>
         <input id="inputUnchecked" type="file" accept=".xlsx,.xls" hidden />
+      </div>
+
+      <div id="slotEw3" class="slot">
+        <span class="slot-title">ไฟล์ EW3 (ของเสีย)</span>
+        <span id="ewFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
+        <button type="button" class="btn" data-pick="inputEw3">เลือกไฟล์</button>
+        <input id="inputEw3" type="file" accept=".xlsx,.xls" hidden />
       </div>
 
       <div class="dlg-foot"><button id="btnDoneDialog" type="button" class="btn btn-primary">เสร็จสิ้น</button></div>
@@ -784,6 +941,21 @@
       return isNaN(n) ? null : n;
     }
 
+    /* วันที่เช็คจากคอลัมน์ "วันที่" ของไฟล์ (วันเดียว หรือช่วงวันที่ถ้าหลายวัน) */
+    function checkDateLabel(raw, fallback) {
+      if (!raw || !raw.rows || !raw.rows.length) return fallback || "";
+      const headers = (raw.headers || []).map(safeStr);
+      let ci = headers.indexOf("วันที่");
+      if (ci === -1) ci = headers.indexOf("วันที่เช็ค");
+      if (ci === -1) ci = 14;
+      const ts = raw.rows.map((r) => parseAnyDate(r[ci])).filter(Boolean).map((d) => d.getTime());
+      if (!ts.length) return fallback || "";
+      const a = Math.min(...ts), b = Math.max(...ts);
+      return a === b ? formatThaiDate(new Date(a)) : `${formatThaiDate(new Date(a))} – ${formatThaiDate(new Date(b))}`;
+    }
+
+    let activeTab = "w3";
+
     /* ---------- data ---------- */
     function normalizeRows() {
       const merged = [];
@@ -900,13 +1072,14 @@
       if (hasData) parts.push('<span class="tag live">ข้อมูลจากไฟล์</span>');
       if (hasData) {
         [["คลัง", "คลัง"], ["วันที่", "ช่วงวันที่"], ["ผู้เช็ค", "ผู้เช็ค"]].forEach(([label, key]) => {
-          const v = pick(key);
+          // วันที่ ยึดจากคอลัมน์ "วันที่" ในไฟล์เช็คแล้ว (ถ้าไม่มีค่อยใช้ช่วงวันที่จากแผ่น "ตัวกรอง")
+          const v = key === "ช่วงวันที่" ? checkDateLabel(state.checkedRaw, pick(key)) : pick(key);
           if (v) parts.push(`<span>${label} <b>${esc(v)}</b></span>`);
         });
       } else {
         parts.push("<span>ยังไม่มีข้อมูล กด “นำเข้าไฟล์” เพื่อเริ่มต้น</span>");
       }
-      $("metaLine").innerHTML = parts.join("");
+      if (activeTab === "w3") $("metaLine").innerHTML = parts.join("");
 
       const slot = (raw, name, infoId, slotId) => {
         const n = raw && raw.rows ? raw.rows.length : 0;
@@ -1121,9 +1294,10 @@
     let lastRenderDay = todayUTC().getTime();
     function refreshIfDayChanged() {
       const t = todayUTC().getTime();
-      if (t !== lastRenderDay && state.rows && state.rows.length) {
+      if (t !== lastRenderDay && ((state.rows && state.rows.length) || ew.rows.length)) {
         lastRenderDay = t;
         renderAll();
+        ewRenderAll();
       }
     }
     setInterval(refreshIfDayChanged, 60 * 1000);
@@ -1204,21 +1378,35 @@
       const list = [...files].filter(Boolean);
       if (!list.length) return;
       const ok = [], fail = [];
+      let gotEw = false, gotW3 = false;
       for (const f of list) {
         if (!/\.xlsx?$/i.test(f.name)) { fail.push(f.name); continue; }
         try {
           const wb = await readWorkbook(f);
+          const wh = detectWarehouse(f, wb);
+          if (forcedType === "ew3" && wh && wh !== "EW3") throw new Error("not-ew3");
+          if (forcedType === "ew3" || wh === "EW3") {
+            const n = ingestEw(wb, f);
+            gotEw = true;
+            ok.push(`${f.name} → EW3 ของเสีย (${n} บรรทัด)`);
+            continue;
+          }
           const type = forcedType || detectType(f, wb);
           const n = ingest(wb, f, type);
+          gotW3 = true;
           ok.push(`${f.name} → ${type === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
         } catch (err) {
-          fail.push(err && err.message === "xlsx-missing" ? "โหลดตัวอ่าน Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต" : f.name);
+          const m = err && err.message;
+          fail.push(m === "xlsx-missing" ? "โหลดตัวอ่าน Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต" : m === "not-ew3" ? `${f.name} (ไม่ใช่ไฟล์คลัง EW3)` : f.name);
         }
       }
+      if (gotEw) { ew.page = 1; ewRenderAll(); }
+      if (gotEw && !gotW3) setTab("ew3");        // ไปแท็บที่เพิ่งนำเข้าให้เห็นผลทันที
+      else if (gotW3 && !gotEw) setTab("w3");
       if (ok.length) { state.page = 1; renderAll(); }
       if (ok.length && !fail.length) showToast(`นำเข้าสำเร็จ: ${ok.join(", ")}`);
       else if (ok.length) showToast(`นำเข้าได้ ${ok.length} ไฟล์ · อ่านไม่ได้: ${fail.join(", ")}`);
-      else showToast(`อ่านไฟล์ไม่ได้: ${fail.join(", ")} (ต้องเป็น .xlsx)`);
+      else showToast(fail.some((x) => x.includes("ไม่ใช่ไฟล์คลัง EW3")) ? `ช่องนี้รับเฉพาะไฟล์คลัง EW3: ${fail.join(", ")}` : `อ่านไฟล์ไม่ได้: ${fail.join(", ")} (ต้องเป็น .xlsx)`);
     }
 
     /* ---------- export ---------- */
@@ -1233,6 +1421,7 @@
     }
 
     function exportExcel() {
+      if (activeTab === "ew3") return ewExportExcel();
       if (typeof XLSX === "undefined") { showToast("โหลดตัวส่งออก Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต"); return; }
       const list = getFilteredRows();
       if (!list.length) { showToast("ไม่มีข้อมูลสำหรับส่งออก"); return; }
@@ -1263,6 +1452,7 @@
     }
 
     function exportCsv() {
+      if (activeTab === "ew3") return ewExportCsv();
       const list = getFilteredRows();
       if (!list.length) { showToast("ไม่มีข้อมูลสำหรับส่งออก"); return; }
       const csv = "﻿" + buildExportRows(list).map((row) => row.map(csvCell).join(",")).join("\r\n");
@@ -1277,9 +1467,554 @@
       showToast(`ส่งออก CSV ${list.length.toLocaleString()} รายการแล้ว`);
     }
 
+    /* =====================================================================
+       คลัง EW3 (ของเสีย: ของชำรุด / รับคืนจากลูกค้า / ของหมดอายุที่โอนจาก W3)
+       ไฟล์ EW3 ใช้ฟอร์แมตเดียวกับไฟล์เช็คแล้วของ W3 — ใช้สรุปว่าของเสียมีครบไหม
+       และแสดงว่าสินค้าไหนหมดอายุไปแล้วกี่ชิ้น
+       ===================================================================== */
+    const EW_COLUMNS = [
+      { key: "product", label: "สินค้า", fixed: true },
+      { key: "exp", label: "วันหมดอายุ", fixed: true },
+      { key: "days", label: "อายุสินค้า", fixed: true },
+      { key: "lotQty", label: "จำนวน Lot นี้", fixed: true },
+      { key: "lotPcs", label: "ชิ้น (Lot นี้)", fixed: true },
+      { key: "stock", label: "สต็อกในระบบ", fixed: true },
+      { key: "count", label: "นับรวม", fixed: false },
+      { key: "diff", label: "ต่าง (ชิ้น)", fixed: true },
+      { key: "check", label: "ครบไหม", fixed: true },
+      { key: "vendor", label: "Vendor" },
+      { key: "wh", label: "คลัง" },
+      { key: "stockPcs", label: "สต็อก (ชิ้น)" },
+      { key: "countPcs", label: "นับรวม (ชิ้น)" },
+      { key: "checkDate", label: "วันที่เช็ค" },
+      { key: "checker", label: "ผู้เช็ค" }
+    ];
+    const EW_BANDS = [
+      ["o180", "หมดอายุเกิน 180 วัน"], ["o90", "หมดอายุ 91–180 วัน"], ["o0", "หมดอายุ 1–90 วัน"], ["valid", "ยังไม่หมดอายุ"]
+    ];
+    const EW_BAND_COLOR = { o180: "var(--expired-ink)", o90: "var(--expired)", o0: "var(--promo)", valid: "var(--normal)" };
+    const EW_FILTERS = [["all", "ทุกสถานะ"], ["expired", "หมดอายุแล้ว"], ["o180", "หมดอายุเกิน 180 วัน"], ["valid", "ยังไม่หมดอายุ"], ["diff", "ไม่ตรง / ไม่ครบ"]];
+
+    const ew = {
+      raw: store.get("sx.data.ew3", null),
+      fileName: store.get("sx.data.ew3Name", ""),
+      meta: {},
+      rows: [],
+      filter: "all", vendor: "all", search: "", sort: "original",
+      cols: store.get("sx.ew.cols", ["vendor"]),
+      page: 1, pageSize: 50, top: []
+    };
+    ew.meta = (ew.raw && ew.raw.meta) || {};
+
+    function ewBand(d) {
+      if (d === null) return "none";
+      if (d >= 0) return "valid";
+      const over = -d;
+      return over > 180 ? "o180" : over > 90 ? "o90" : "o0";
+    }
+    const ewKey = (r) => r.barcode || r.product;
+    const ewMismatch = (r) => hasDiff(r) || (!!r.checkStatus && r.checkStatus !== "ตรง");
+
+    /* รหัสคลังของไฟล์: จากแผ่น "ตัวกรอง" → คอลัมน์ "คลัง" → ชื่อไฟล์ */
+    function detectWarehouse(file, wb) {
+      const norm = (v) => String(v === null || v === undefined ? "" : v).trim().split(/[\s·]/)[0].toUpperCase();
+      try {
+        if (wb.SheetNames.includes("ตัวกรอง")) {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null });
+          const r = rows.find((x) => x && String(x[0]).trim() === "คลัง");
+          if (r && r[1]) { const w = norm(r[1]); if (w) return w; }
+        }
+        const sn = wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0];
+        const ws = wb.Sheets[sn];
+        if (ws) {
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+          const ci = (aoa[0] || []).map(safeStr).indexOf("คลัง");
+          if (ci !== -1) {
+            const row = aoa.slice(1).find((x) => x && x[ci]);
+            if (row) { const w = norm(row[ci]); if (w) return w; }
+          }
+        }
+      } catch (e) { /* fall through to file name */ }
+      return /ew3/i.test(file.name) ? "EW3" : "";
+    }
+
+    function ingestEw(wb, file) {
+      const sheetName = wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : (wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0]);
+      const ws = wb.Sheets[sheetName];
+      if (!ws) throw new Error("no-sheet");
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+      const headers = aoa[0] || [];
+      const rows = aoa.slice(1).filter((r) => r && r[0] !== null && r[0] !== undefined && String(r[0]).trim() !== "");
+      const meta = {};
+      if (wb.SheetNames.includes("ตัวกรอง")) {
+        XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null })
+          .forEach((r) => { if (r && r[0]) meta[String(r[0]).trim()] = r[1]; });
+      }
+      ew.raw = { headers, rows, meta }; ew.meta = meta; ew.fileName = file.name;
+      store.set("sx.data.ew3", ew.raw);
+      store.set("sx.data.ew3Name", ew.fileName);
+      return rows.length;
+    }
+
+    function ewNormalize() {
+      const out = [];
+      const raw = ew.raw;
+      if (raw && raw.rows) {
+        const headers = (raw.headers || []).map(safeStr);
+        const idx = (names) => { for (const n of names) { const i = headers.indexOf(n); if (i !== -1) return i; } return -1; };
+        const col = (names, fb) => { const i = idx(names); return i !== -1 ? i : fb; };
+        const c = {
+          product: col(["สินค้า"], 0), barcode: col(["รหัส/บาร์โค้ด", "บาร์โค้ด"], 1), wh: col(["คลัง"], 2), lot: col(["Lot"], 3),
+          exp: col(["วันหมดอายุ"], 4), lotCount: col(["นับ Lot นี้"], 6), lotPcs: col(["นับ Lot นี้ (ชิ้น)"], 7),
+          stock: col(["สต็อก"], 8), total: col(["นับรวม"], 9), status: col(["สถานะ"], 10),
+          stockPcs: col(["สต็อก (ชิ้น)"], 11), totalPcs: col(["นับรวม (ชิ้น)"], 12), diff: col(["ต่าง (ชิ้น)"], 13),
+          date: col(["วันที่", "วันที่เช็ค"], 14), checker: col(["ผู้เช็ค"], 15), vendor: idx(["Vendor", "vendor", "ผู้จำหน่าย"])
+        };
+        raw.rows.forEach((r) => {
+          const product = safeStr(r[c.product]);
+          if (!product) return;
+          const expRaw = r[c.exp];
+          const expDate = parseAnyDate(expRaw);
+          const d = diffDays(expDate);               // เทียบกับวันนี้เสมอ (เรียลไทม์)
+          const dateRaw = r[c.date];
+          out.push({
+            product,
+            barcode: safeStr(r[c.barcode]),
+            wh: safeStr(r[c.wh]),
+            lot: safeStr(r[c.lot]),
+            expDate,
+            expDisplay: formatThaiDate(expDate, safeStr(expRaw)),
+            daysLeft: d,
+            expired: d !== null && d < 0,
+            band: ewBand(d),
+            lotCountText: safeStr(r[c.lotCount]),
+            lotCountPcs: safeNum(r[c.lotPcs]),
+            stockText: safeStr(r[c.stock]),
+            totalCountText: safeStr(r[c.total]),
+            checkStatus: safeStr(r[c.status]),
+            stockPcs: safeNum(r[c.stockPcs]),
+            totalCountPcs: safeNum(r[c.totalPcs]),
+            diffPcs: safeNum(r[c.diff]),
+            checkDisplay: formatThaiDate(parseAnyDate(dateRaw), safeStr(dateRaw)),
+            checker: safeStr(r[c.checker]),
+            vendor: (c.vendor !== -1 ? safeStr(r[c.vendor]) : "") || DEFAULT_VENDOR_MAP[product] || ""
+          });
+        });
+      }
+      ew.rows = out;
+    }
+
+    /* สรุปตัวเลขของคลัง EW3 (ชิ้นนับตามจำนวน Lot นี้ เพราะสต็อก/นับรวมซ้ำทุก Lot ของสินค้าเดียวกัน) */
+    function ewStats() {
+      const rows = ew.rows;
+      const prod = new Map();
+      rows.forEach((r) => {
+        const k = ewKey(r);
+        let p = prod.get(k);
+        if (!p) { p = { key: k, name: r.product, barcode: r.barcode, diff: r.diffPcs || 0, mismatch: false, expPcs: 0, expLots: 0, validPcs: 0, validLots: 0, oldest: null, oldestRow: null }; prod.set(k, p); }
+        if (ewMismatch(r)) p.mismatch = true;
+        if (!p.diff && r.diffPcs) p.diff = r.diffPcs;   // ส่วนต่างระดับสินค้า (ซ้ำทุก Lot) — ใช้ค่าที่ไม่ใช่ศูนย์
+        if (r.expired) {
+          p.expPcs += r.lotCountPcs || 0; p.expLots++;
+          if (p.oldest === null || r.daysLeft < p.oldest) { p.oldest = r.daysLeft; p.oldestRow = r; }
+        } else if (r.daysLeft !== null) { p.validPcs += r.lotCountPcs || 0; p.validLots++; }
+      });
+      const products = [...prod.values()];
+      const sumPcs = (f) => rows.filter(f).reduce((a, r) => a + (r.lotCountPcs || 0), 0);
+      const bands = {};
+      EW_BANDS.forEach(([k]) => { bands[k] = sumPcs((r) => r.band === k); });
+      return {
+        products, bands,
+        skus: products.length,
+        pcs: rows.reduce((a, r) => a + (r.lotCountPcs || 0), 0),
+        expPcs: sumPcs((r) => r.expired), expLots: rows.filter((r) => r.expired).length, expSkus: products.filter((p) => p.expLots > 0).length,
+        validPcs: sumPcs((r) => r.daysLeft !== null && !r.expired), validLots: rows.filter((r) => r.daysLeft !== null && !r.expired).length,
+        mismatch: products.filter((p) => p.mismatch),
+        matched: products.filter((p) => !p.mismatch).length
+      };
+    }
+
+    function ewMatches(r, key) {
+      switch (key) {
+        case "expired": return r.expired;
+        case "o180": return r.band === "o180";
+        case "valid": return r.daysLeft !== null && !r.expired;
+        case "diff": return ewMismatch(r);
+        default: return true;
+      }
+    }
+
+    function ewFiltered() {
+      const q = ew.search.toLowerCase().trim();
+      const list = ew.rows.filter((r) => {
+        if (!ewMatches(r, ew.filter)) return false;
+        if (ew.vendor === "__none__" ? r.vendor : (ew.vendor !== "all" && r.vendor !== ew.vendor)) return false;
+        if (q && !`${r.product} ${r.barcode} ${r.lot} ${r.checker} ${r.checkStatus} ${r.vendor}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const d = (r) => (r.daysLeft !== null ? r.daysLeft : 999999);
+      const sorters = {
+        over_desc: (a, b) => d(a) - d(b),
+        over_asc: (a, b) => (b.daysLeft !== null ? b.daysLeft : -999999) - (a.daysLeft !== null ? a.daysLeft : -999999),
+        pcs_desc: (a, b) => (b.lotCountPcs || 0) - (a.lotCountPcs || 0),
+        diff_desc: (a, b) => Math.abs(b.diffPcs || 0) - Math.abs(a.diffPcs || 0),
+        name_asc: (a, b) => a.product.localeCompare(b.product, "th")
+      };
+      if (sorters[ew.sort]) list.sort(sorters[ew.sort]);
+      return list;
+    }
+
+    function ewDaysText(d) {
+      if (d < 0) return `เกิน ${Math.abs(d).toLocaleString()} วัน`;
+      if (d === 0) return "หมดอายุวันนี้";
+      return `เหลือ ${d.toLocaleString()} วัน`;
+    }
+
+    /* ---------- EW3 rendering ---------- */
+    function ewRenderMeta() {
+      const n = ew.raw && ew.raw.rows ? ew.raw.rows.length : 0;
+      $("ewFileInfo").textContent = ew.fileName ? `${ew.fileName} (${n} บรรทัด)` : n > 0 ? `${n} บรรทัด` : "ยังไม่มีไฟล์";
+      $("slotEw3").classList.toggle("has-file", n > 0);
+
+      const cnt = $("tabEw3Count");
+      const skus = new Set(ew.rows.map(ewKey)).size;
+      cnt.textContent = skus.toLocaleString();
+      cnt.hidden = skus === 0;
+
+      if (activeTab !== "ew3") return;
+      const parts = [];
+      if (n > 0) {
+        parts.push('<span class="tag live">ข้อมูลจากไฟล์</span>');
+        const wh = safeStr(ew.meta["คลัง"]) || "EW3";
+        parts.push(`<span>คลัง <b>${esc(wh)}</b></span>`);
+        const dt = checkDateLabel(ew.raw, safeStr(ew.meta["ช่วงวันที่"]));
+        if (dt) parts.push(`<span>วันที่ <b>${esc(dt)}</b></span>`);
+        const who = safeStr(ew.meta["ผู้เช็ค"]);
+        if (who) parts.push(`<span>ผู้เช็ค <b>${esc(who)}</b></span>`);
+      } else {
+        parts.push("<span>ยังไม่มีข้อมูลคลัง EW3 กด “นำเข้าไฟล์” แล้วเลือกไฟล์ EW3</span>");
+      }
+      $("metaLine").innerHTML = parts.join("");
+    }
+
+    function ewRenderSummary() {
+      const s = ewStats();
+      const has = ew.rows.length > 0;
+      const ok = has && s.mismatch.length === 0;
+      const big = $("ewOkBig");
+      big.textContent = !has ? "—" : ok ? "ครบ" : "ไม่ครบ";
+      big.classList.toggle("is-ok", ok);
+      big.classList.toggle("is-bad", has && !ok);
+      const pct = has ? Math.round((s.matched / s.skus) * 100) : 0;
+      $("ewOkFill").style.width = `${pct}%`;
+      $("ewOkSub").textContent = has ? (ok ? `นับตรงกับระบบทุกรายการ (${s.matched.toLocaleString()} SKU)` : `ตรงกับระบบ ${s.matched.toLocaleString()} / ${s.skus.toLocaleString()} SKU · ไม่ตรง ${s.mismatch.length.toLocaleString()}`) : "ตรงกับระบบ 0 / 0 SKU";
+      $("ewOkRows").textContent = `${ew.rows.length.toLocaleString()} บรรทัด · ${s.pcs.toLocaleString()} ชิ้น`;
+
+      $("ewKpiSku").textContent = s.skus.toLocaleString();
+      $("ewKpiSkuSub").textContent = `${ew.rows.length.toLocaleString()} บรรทัด (Lot)`;
+      $("ewKpiPcs").textContent = s.pcs.toLocaleString();
+      $("ewKpiPcsSub").textContent = "ชิ้น ที่นับได้";
+      $("ewKpiExpired").textContent = s.expPcs.toLocaleString();
+      $("ewKpiExpiredSub").textContent = `${s.expLots.toLocaleString()} Lot · ${s.expSkus.toLocaleString()} SKU`;
+      $("ewKpiValid").textContent = s.validPcs.toLocaleString();
+      $("ewKpiValidSub").textContent = `${s.validLots.toLocaleString()} Lot`;
+      $("ewKpiDiff").textContent = s.mismatch.length.toLocaleString();
+      $("ewKpiDiffSub").textContent = `เกิน ${s.mismatch.filter((p) => p.diff > 0).length} · ขาด ${s.mismatch.filter((p) => p.diff < 0).length}`;
+
+      $("ewDist").innerHTML = EW_BANDS.filter(([k]) => s.bands[k] > 0)
+        .map(([k, label]) => `<span class="seg s-${k}" style="flex:${s.bands[k]}" title="${label} ${s.bands[k].toLocaleString()} ชิ้น"></span>`).join("");
+      $("ewLegend").innerHTML = EW_BANDS.filter(([k]) => s.bands[k] > 0)
+        .map(([k, label]) => `<span><i class="dot" style="--c:${EW_BAND_COLOR[k]}"></i>${label} ${s.bands[k].toLocaleString()} ชิ้น</span>`).join("");
+    }
+
+    function ewRenderTop() {
+      const list = ewStats().products.filter((p) => p.expLots > 0)
+        .sort((a, b) => b.expPcs - a.expPcs || (a.oldest - b.oldest));
+      ew.top = list;
+      $("ewTopList").innerHTML = list.length === 0
+        ? '<li class="empty"><p>ไม่มีสินค้าที่หมดอายุแล้ว</p></li>'
+        : list.map((p, i) => {
+          const o = p.oldestRow;
+          const extra = p.validPcs > 0 ? ` · ยังไม่หมดอายุ ${p.validPcs.toLocaleString()} ชิ้น` : "";
+          return `
+          <li>
+            <button type="button" data-ew-top="${i}">
+              <span class="u-main">
+                <span class="u-name">${esc(p.name)}</span>
+                <span class="u-sub">${p.expLots.toLocaleString()} Lot · เก่าสุด ${esc(o.expDisplay || "—")} (${esc(ewDaysText(o.daysLeft))})${extra}</span>
+              </span>
+              <span class="chip c-expired">${p.expPcs.toLocaleString()} ชิ้น</span>
+            </button>
+          </li>`;
+        }).join("");
+    }
+
+    function ewRenderVendorOptions() {
+      const counts = {}; let none = 0;
+      ew.rows.forEach((r) => { if (r.vendor) counts[r.vendor] = (counts[r.vendor] || 0) + 1; else none++; });
+      let html = `<option value="all">ทุก Vendor (${ew.rows.length.toLocaleString()})</option>`;
+      Object.keys(counts).sort((a, b) => a.localeCompare(b, "th")).forEach((v) => { html += `<option value="${esc(v)}">${esc(v)} (${counts[v]})</option>`; });
+      if (none > 0) html += `<option value="__none__">ไม่ระบุ Vendor (${none})</option>`;
+      const sel = $("ewVendorSelect");
+      sel.innerHTML = html;
+      if (![...sel.options].some((o) => o.value === ew.vendor)) ew.vendor = "all";
+      sel.value = ew.vendor;
+    }
+
+    function ewRenderFilterState() {
+      const sel = $("ewFilterSelect");
+      sel.innerHTML = EW_FILTERS.map(([key, label]) => {
+        const n = ew.rows.filter((r) => ewMatches(r, key)).length;
+        return `<option value="${key}">${label}${key === "all" ? "" : ` (${n.toLocaleString()})`}</option>`;
+      }).join("");
+      sel.value = ew.filter;
+      document.querySelectorAll("[data-ew-filter]").forEach((el) => {
+        const on = el.dataset.ewFilter === ew.filter && ew.filter !== "all";
+        el.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      $("ewSortSelect").value = ew.sort;
+    }
+
+    function ewRenderColMenu() {
+      $("ewColMenu").innerHTML = '<div class="menu-title">คอลัมน์เพิ่มเติม</div>' +
+        EW_COLUMNS.filter((c) => !c.fixed).map((c) =>
+          `<label class="opt"><input type="checkbox" data-ew-col="${c.key}" ${ew.cols.includes(c.key) ? "checked" : ""} /> ${c.label}</label>`).join("");
+    }
+
+    const ewVisibleCols = () => EW_COLUMNS.filter((c) => c.fixed || ew.cols.includes(c.key));
+
+    function ewDaysCell(r) {
+      if (r.daysLeft === null) return '<span class="dim">—</span>';
+      const cls = r.expired ? "c-expired" : "";
+      const badge = r.expired
+        ? '<span class="badge b-ew-expired">หมดอายุ</span>'
+        : '<span class="badge b-ew-valid">ยังไม่หมดอายุ</span>';
+      return `<div class="days-cell"><span class="d-num ${cls}">${ewDaysText(r.daysLeft)}</span>${badge}</div>`;
+    }
+
+    function ewCheckBadge(r) {
+      if (!r.checkStatus) return '<span class="dim">—</span>';
+      return `<span class="badge ${r.checkStatus === "ตรง" ? "b-normal" : "b-expired"}">${esc(r.checkStatus === "ตรง" ? "ครบ (ตรง)" : r.checkStatus)}</span>`;
+    }
+
+    function ewCell(key, r) {
+      switch (key) {
+        case "product": return `<div class="p-name">${esc(r.product)}</div><div class="p-sub">${r.barcode ? `<span>${esc(r.barcode)}</span>` : ""}${r.lot ? `<span>Lot ${esc(r.lot)}</span>` : ""}</div>`;
+        case "exp": return dash(r.expDisplay);
+        case "days": return ewDaysCell(r);
+        case "lotQty": return dash(r.lotCountText);
+        case "lotPcs": return fmtNum(r.lotCountPcs);
+        case "stock": return dash(r.stockText);
+        case "count": return dash(r.totalCountText);
+        case "diff": return diffCell(r);
+        case "check": return ewCheckBadge(r);
+        case "vendor": return dash(r.vendor);
+        case "wh": return dash(r.wh);
+        case "stockPcs": return fmtNum(r.stockPcs);
+        case "countPcs": return fmtNum(r.totalCountPcs);
+        case "checkDate": return dash(r.checkDisplay);
+        case "checker": return dash(r.checker);
+        default: return "";
+      }
+    }
+
+    function ewCardHtml(r) {
+      return `
+        <article class="card">
+          <div class="card-top">
+            <div><div class="p-name">${esc(r.product)}</div>
+              <div class="p-sub">${r.barcode ? `<span>${esc(r.barcode)}</span>` : ""}${r.lot ? `<span>Lot ${esc(r.lot)}</span>` : ""}</div></div>
+            ${ewCheckBadge(r)}
+          </div>
+          <div class="card-days">${ewDaysCell(r)}<span class="card-exp">หมดอายุ ${esc(r.expDisplay || "—")}</span></div>
+          <dl class="kv">
+            <div><dt>จำนวน Lot นี้</dt><dd>${dash(r.lotCountText)}</dd></div>
+            <div><dt>ชิ้น (Lot นี้)</dt><dd>${fmtNum(r.lotCountPcs)}</dd></div>
+            <div><dt>ต่าง (ชิ้น)</dt><dd>${diffCell(r)}</dd></div>
+          </dl>
+          ${r.vendor ? `<div class="card-foot"><span>${esc(r.vendor)}</span></div>` : ""}
+        </article>`;
+    }
+
+    function ewUpdateClearBtn() {
+      const b = $("btnEwClear");
+      if (b) b.disabled = !(ew.search.trim() || ew.filter !== "all" || ew.vendor !== "all" || ew.sort !== "original");
+    }
+
+    function ewRenderTable() {
+      ewUpdateClearBtn();
+      const filtered = ewFiltered();
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / ew.pageSize));
+      if (ew.page > totalPages) ew.page = totalPages;
+      const start = (ew.page - 1) * ew.pageSize;
+      const slice = filtered.slice(start, start + ew.pageSize);
+      const cols = ewVisibleCols();
+      $("ewTableHead").innerHTML = "<tr>" + cols.map((c, i) =>
+        `<th class="${i === 0 ? "t-first" : (CELL_CLASS[c.key] || "").replace("nowrap", "")}">${c.label}</th>`).join("") + "</tr>";
+      $("ewTableBody").innerHTML = slice.map((r) =>
+        "<tr>" + cols.map((c, i) => `<td class="${i === 0 ? "t-first" : CELL_CLASS[c.key] || ""}">${ewCell(c.key, r)}</td>`).join("") + "</tr>").join("");
+      $("ewCardList").innerHTML = slice.map(ewCardHtml).join("");
+
+      const empty = $("ewEmpty");
+      empty.hidden = total > 0;
+      if (total === 0) {
+        empty.innerHTML = ew.rows.length === 0
+          ? '<p>ยังไม่มีข้อมูลคลัง EW3</p><button type="button" class="btn btn-primary" data-ew-act="import">นำเข้าไฟล์ EW3</button>'
+          : '<p>ไม่พบรายการที่ตรงกับตัวกรอง</p><button type="button" class="btn" data-ew-act="reset">ล้างตัวกรอง</button>';
+      }
+      const end = Math.min(start + ew.pageSize, total);
+      $("ewCountInfo").textContent = total > 0 ? `แสดง ${start + 1}–${end} จาก ${total.toLocaleString()} รายการ` : "ไม่มีรายการ";
+      $("ewPageIndicator").textContent = `${ew.page} / ${totalPages}`;
+      $("btnEwPrev").disabled = ew.page <= 1;
+      $("btnEwNext").disabled = ew.page >= totalPages;
+    }
+
+    function ewRenderAll() {
+      ewNormalize();
+      ewRenderMeta();
+      ewRenderSummary();
+      ewRenderTop();
+      ewRenderVendorOptions();
+      ewRenderFilterState();
+      ewRenderTable();
+    }
+
+    function ewResetFilters() {
+      ew.filter = "all"; ew.vendor = "all"; ew.search = ""; ew.sort = "original"; ew.page = 1;
+      $("ewSearch").value = ""; $("ewSortSelect").value = "original";
+      ewRenderVendorOptions(); ewRenderFilterState(); ewRenderTable();
+    }
+
+    function ewSetFilter(key) {
+      ew.filter = ew.filter === key && key !== "all" ? "all" : key;
+      ew.page = 1;
+      ewRenderFilterState(); ewRenderTable();
+    }
+
+    function ewScrollToTable() {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      $("ewTablePanel").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
+
+    /* ---------- EW3 export ---------- */
+    function ewExportRows(list) {
+      const headers = ["สินค้า", "รหัส/บาร์โค้ด", "คลัง", "Lot", "วันหมดอายุ", "อายุ (วัน) ลบ = หมดอายุแล้ว", "สถานะอายุ", "นับ Lot นี้", "นับ Lot นี้ (ชิ้น)", "สต็อก", "นับรวม", "สถานะเช็ค", "สต็อก (ชิ้น)", "นับรวม (ชิ้น)", "ต่าง (ชิ้น)", "วันที่เช็ค", "ผู้เช็ค", "Vendor"];
+      const ageText = (r) => r.daysLeft === null ? "" : r.expired ? `หมดอายุแล้ว (เกิน ${Math.abs(r.daysLeft)} วัน)` : `ยังไม่หมดอายุ (เหลือ ${r.daysLeft} วัน)`;
+      return [headers, ...list.map((r) => [r.product, r.barcode, r.wh, r.lot, r.expDisplay, r.daysLeft, ageText(r), r.lotCountText, r.lotCountPcs, r.stockText, r.totalCountText, r.checkStatus, r.stockPcs, r.totalCountPcs, r.diffPcs, r.checkDisplay, r.checker, r.vendor])];
+    }
+
+    function ewExportExcel() {
+      if (typeof XLSX === "undefined") { showToast("โหลดตัวส่งออก Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต"); return; }
+      const list = ewFiltered();
+      if (!list.length) { showToast("ไม่มีข้อมูลสำหรับส่งออก"); return; }
+      const s = ewStats();
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ewExportRows(list)), "EW3 ของเสีย");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ["หัวข้อสรุป", "จำนวน"],
+        ["เช็คครบหรือไม่", s.mismatch.length === 0 ? "ครบ (นับตรงกับระบบทุกรายการ)" : `ไม่ครบ (ไม่ตรง ${s.mismatch.length} SKU)`],
+        ["สินค้า (SKU)", s.skus],
+        ["รายการ (บรรทัด/Lot)", ew.rows.length],
+        ["รวมทั้งหมด (ชิ้น)", s.pcs],
+        ["หมดอายุแล้ว (ชิ้น)", s.expPcs],
+        ["หมดอายุแล้ว (Lot)", s.expLots],
+        ["ยังไม่หมดอายุ (ชิ้น)", s.validPcs],
+        ...EW_BANDS.map(([k, label]) => [`${label} (ชิ้น)`, s.bands[k]])
+      ]), "สรุปตัวเลข");
+      const top = s.products.filter((p) => p.expLots > 0).sort((a, b) => b.expPcs - a.expPcs);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ["สินค้า", "รหัส/บาร์โค้ด", "หมดอายุแล้ว (ชิ้น)", "หมดอายุแล้ว (Lot)", "วันหมดอายุเก่าสุด", "เกินมาแล้ว (วัน)", "ยังไม่หมดอายุ (ชิ้น)"],
+        ...top.map((p) => [p.name, p.barcode, p.expPcs, p.expLots, p.oldestRow.expDisplay, Math.abs(p.oldest), p.validPcs])
+      ]), "หมดอายุแยกสินค้า");
+      XLSX.writeFile(wb, `Stock_Expiry_Summary_EW3_${stamp()}.xlsx`);
+      showToast(`ส่งออก Excel EW3 ${list.length.toLocaleString()} รายการแล้ว`);
+    }
+
+    function ewExportCsv() {
+      const list = ewFiltered();
+      if (!list.length) { showToast("ไม่มีข้อมูลสำหรับส่งออก"); return; }
+      const csv = "﻿" + ewExportRows(list).map((row) => row.map(csvCell).join(",")).join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `Stock_Expiry_Summary_EW3_${stamp()}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`ส่งออก CSV EW3 ${list.length.toLocaleString()} รายการแล้ว`);
+    }
+
+    function ewClearData() {
+      if (!window.confirm("ล้างข้อมูลคลัง EW3 ที่โหลดอยู่? (ข้อมูลคลัง W3 จะไม่ถูกลบ)")) return;
+      ew.raw = null; ew.meta = {}; ew.fileName = "";
+      store.remove("sx.data.ew3"); store.remove("sx.data.ew3Name");
+      ew.filter = "all"; ew.vendor = "all"; ew.search = ""; ew.sort = "original"; ew.page = 1;
+      $("ewSearch").value = ""; $("ewSortSelect").value = "original";
+      ewRenderAll();
+      showToast("ล้างข้อมูลคลัง EW3 แล้ว");
+    }
+
+    /* ---------- tabs ---------- */
+    function setTab(t, opts) {
+      activeTab = t === "ew3" ? "ew3" : "w3";
+      const isEw = activeTab === "ew3";
+      $("viewW3").hidden = isEw;
+      $("viewEw3").hidden = !isEw;
+      [["tabW3", !isEw], ["tabEw3", isEw]].forEach(([id, on]) => { $(id).setAttribute("aria-selected", on ? "true" : "false"); $(id).tabIndex = on ? 0 : -1; });
+      $("pageTitle").textContent = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คสต็อก & วันหมดอายุ";
+      $("w3Settings").hidden = isEw;
+      $("btnClearAll").textContent = isEw ? "ล้างข้อมูลคลัง EW3" : "ล้างข้อมูลคลัง W3";
+      document.title = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คสต็อก & วันหมดอายุ (Stock Expiry Summary)";
+      closeMenus();
+      renderMeta(); ewRenderMeta();
+      store.set("sx.tab", activeTab);
+      try { history.replaceState(null, "", isEw ? "#ew3" : location.pathname + location.search); } catch (e) { /* ignore */ }
+      if (!(opts && opts.noScroll)) window.scrollTo({ top: 0 });
+    }
+
+    function wireEw() {
+      document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+      $("inputEw3").addEventListener("change", (e) => { importFiles(e.target.files, "ew3"); e.target.value = ""; });
+
+      document.querySelectorAll("[data-ew-filter]").forEach((el) => {
+        el.addEventListener("click", () => { ewSetFilter(el.dataset.ewFilter); if (el.dataset.ewFilter !== "all") ewScrollToTable(); });
+      });
+      $("ewTopList").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ew-top]");
+        if (!b) return;
+        const p = ew.top[parseInt(b.dataset.ewTop, 10)];
+        if (!p) return;
+        ew.filter = "all"; ew.vendor = "all"; ew.page = 1;
+        ew.search = p.barcode || p.name;
+        $("ewSearch").value = ew.search;
+        ewRenderVendorOptions(); ewRenderFilterState(); ewRenderTable();
+        ewScrollToTable();
+      });
+      $("btnEwClear").addEventListener("click", ewResetFilters);
+      $("ewSearch").addEventListener("input", (e) => { ew.search = e.target.value; ew.page = 1; ewRenderTable(); });
+      $("ewFilterSelect").addEventListener("change", (e) => { ew.filter = e.target.value; ew.page = 1; ewRenderFilterState(); ewRenderTable(); });
+      $("ewVendorSelect").addEventListener("change", (e) => { ew.vendor = e.target.value; ew.page = 1; ewRenderTable(); });
+      $("ewSortSelect").addEventListener("change", (e) => { ew.sort = e.target.value; ew.page = 1; ewRenderTable(); });
+      $("ewColMenu").addEventListener("change", (e) => {
+        const key = e.target.dataset.ewCol;
+        if (!key) return;
+        ew.cols = e.target.checked ? [...new Set([...ew.cols, key])] : ew.cols.filter((k) => k !== key);
+        store.set("sx.ew.cols", ew.cols);
+        ewRenderTable();
+      });
+      $("ewEmpty").addEventListener("click", (e) => {
+        const act = e.target.closest("[data-ew-act]");
+        if (!act) return;
+        if (act.dataset.ewAct === "import") $("inputEw3").click(); else ewResetFilters();
+      });
+      $("ewPageSize").addEventListener("change", (e) => { ew.pageSize = parseInt(e.target.value, 10) || 50; ew.page = 1; ewRenderTable(); });
+      $("btnEwPrev").addEventListener("click", () => { if (ew.page > 1) { ew.page--; ewRenderTable(); } });
+      $("btnEwNext").addEventListener("click", () => { ew.page++; ewRenderTable(); });
+    }
+
     /* ---------- data actions ---------- */
     function clearAllData() {
-      if (!window.confirm("ล้างข้อมูลทั้งหมดที่โหลดอยู่?")) return;
+      if (activeTab === "ew3") return ewClearData();
+      if (!window.confirm("ล้างข้อมูลคลัง W3 ที่โหลดอยู่? (ข้อมูลคลัง EW3 จะไม่ถูกลบ)")) return;
       state.checkedRaw = state.uncheckedRaw = null;
       store.remove("sx.data.checked"); store.remove("sx.data.unchecked");
       store.remove("sx.data.checkedName"); store.remove("sx.data.uncheckedName");
@@ -1459,6 +2194,13 @@
         // ไม่มีข้อมูลที่บันทึกไว้ ให้เริ่มหน้าเปล่าเพื่อรอผู้ใช้เลือกไฟล์เอง
         renderAll();
       } else { renderAll(); }
+
+      /* คลัง EW3 (ของเสีย) */
+      ewRenderColMenu();
+      wireEw();
+      ewRenderAll();
+      if (window.matchMedia("(min-width: 900px)").matches) $("ewTopPanel").open = true;
+      setTab(location.hash === "#ew3" ? "ew3" : store.get("sx.tab", "w3"), { noScroll: true });
     });
   </script>
 
