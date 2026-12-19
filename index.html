@@ -735,6 +735,7 @@
               <option value="over_asc">เรียง: หมดอายุล่าสุดก่อน</option>
               <option value="pcs_desc">เรียง: จำนวนชิ้นมากสุด</option>
               <option value="diff_desc">เรียง: ส่วนต่างมากสุด</option>
+              <option value="unchecked_first">เรียง: ยังไม่เช็คก่อน</option>
               <option value="name_asc">เรียง: ชื่อ ก → ฮ</option>
             </select>
             <select id="ewVendorSelect" class="sel vendor" aria-label="กรองตาม Vendor"></select>
@@ -782,7 +783,7 @@
         <h2 id="importTitle">นำเข้าไฟล์ Excel</h2>
         <button id="btnCloseDialog" type="button" class="btn btn-icon" aria-label="ปิด">×</button>
       </div>
-      <p class="hint">ลากไฟล์ .xlsx มาวางที่หน้านี้ได้หลายไฟล์พร้อมกัน ระบบจะแยกไฟล์เช็คแล้ว / ยังไม่เช็ค ของ W3 ให้เอง และไฟล์คลัง EW3 (ของเสีย) จะเข้าแท็บ EW3 อัตโนมัติ</p>
+      <p class="hint">ลากไฟล์ .xlsx มาวางที่หน้านี้ได้หลายไฟล์พร้อมกัน ระบบจะแยกไฟล์เช็คแล้ว / ยังไม่เช็ค ของ W3 ให้เอง และไฟล์คลัง EW3 (ของเสีย) ทั้งเช็คแล้ว / ยังไม่เช็ค จะเข้าแท็บ EW3 อัตโนมัติ</p>
 
       <div id="slotChecked" class="slot">
         <span class="slot-title">ไฟล์เช็คแล้ว</span>
@@ -798,10 +799,16 @@
       </div>
 
       <div id="slotEw3" class="slot">
-        <span class="slot-title">ไฟล์ EW3 (ของเสีย)</span>
+        <span class="slot-title">ไฟล์ EW3 เช็คแล้ว (ของเสีย)</span>
         <span id="ewFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
         <button type="button" class="btn" data-pick="inputEw3">เลือกไฟล์</button>
         <input id="inputEw3" type="file" accept=".xlsx,.xls" hidden />
+      </div>
+      <div id="slotEw3Unchecked" class="slot">
+        <span class="slot-title">ไฟล์ EW3 ยังไม่เช็ค (ของเสีย)</span>
+        <span id="ewUncheckedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
+        <button type="button" class="btn" data-pick="inputEw3Unchecked">เลือกไฟล์</button>
+        <input id="inputEw3Unchecked" type="file" accept=".xlsx,.xls" hidden />
       </div>
 
       <div class="dlg-foot"><button id="btnDoneDialog" type="button" class="btn btn-primary">เสร็จสิ้น</button></div>
@@ -1202,6 +1209,7 @@
 
     function checkBadge(r) {
       if (r.isUnchecked) return '<span class="badge b-unchecked">ยังไม่เช็ค</span>';
+      if (r.isUnchecked) return '<span class="badge b-unchecked">ยังไม่เช็ค</span>';
       if (!r.checkStatus) return '<span class="dim">—</span>';
       return `<span class="badge ${r.checkStatus === "ตรง" ? "b-normal" : "b-expired"}">${esc(r.checkStatus)}</span>`;
     }
@@ -1389,11 +1397,13 @@
         try {
           const wb = await readWorkbook(f);
           const wh = detectWarehouse(f, wb);
-          if (forcedType === "ew3" && wh && wh !== "EW3") throw new Error("not-ew3");
-          if (forcedType === "ew3" || wh === "EW3") {
-            const n = ingestEw(wb, f);
+          const ewForced = forcedType === "ew3" || forcedType === "ew3u";
+          if (ewForced && wh && wh !== "EW3") throw new Error("not-ew3");
+          if (ewForced || wh === "EW3") {
+            const t = forcedType === "ew3u" ? "unchecked" : forcedType === "ew3" ? "checked" : detectType(f, wb);
+            const n = ingestEw(wb, f, t);
             gotEw = true;
-            ok.push(`${f.name} → EW3 ของเสีย (${n} บรรทัด)`);
+            ok.push(`${f.name} → EW3 ${t === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
             continue;
           }
           const type = forcedType || detectType(f, wb);
@@ -1498,18 +1508,22 @@
       ["o180", "หมดอายุเกิน 180 วัน"], ["o90", "หมดอายุ 91–180 วัน"], ["o0", "หมดอายุ 1–90 วัน"], ["valid", "ยังไม่หมดอายุ"]
     ];
     const EW_BAND_COLOR = { o180: "var(--expired-ink)", o90: "var(--expired)", o0: "var(--promo)", valid: "var(--normal)" };
-    const EW_FILTERS = [["all", "ทุกสถานะ"], ["expired", "หมดอายุแล้ว"], ["o180", "หมดอายุเกิน 180 วัน"], ["valid", "ยังไม่หมดอายุ"], ["diff", "ไม่ตรง / ไม่ครบ"]];
+    const EW_FILTERS = [["all", "ทุกสถานะ"], ["expired", "หมดอายุแล้ว"], ["o180", "หมดอายุเกิน 180 วัน"], ["valid", "ยังไม่หมดอายุ"], ["unchecked", "ยังไม่เช็ค"], ["diff", "ไม่ตรง / ไม่ครบ"]];
 
     const ew = {
       raw: store.get("sx.data.ew3", null),
       fileName: store.get("sx.data.ew3Name", ""),
       meta: {},
+      uncheckedRaw: store.get("sx.data.ew3Unchecked", null),
+      uncheckedFileName: store.get("sx.data.ew3UncheckedName", ""),
+      uncheckedMeta: {},
       rows: [],
       filter: "all", vendor: "all", search: "", sort: "original",
       cols: store.get("sx.ew.cols", ["vendor"]),
       page: 1, pageSize: 50, top: []
     };
     ew.meta = (ew.raw && ew.raw.meta) || {};
+    ew.uncheckedMeta = (ew.uncheckedRaw && ew.uncheckedRaw.meta) || {};
 
     function ewBand(d) {
       if (d === null) return "none";
@@ -1518,7 +1532,7 @@
       return over > 180 ? "o180" : over > 90 ? "o90" : "o0";
     }
     const ewKey = (r) => r.barcode || r.product;
-    const ewMismatch = (r) => hasDiff(r) || (!!r.checkStatus && r.checkStatus !== "ตรง");
+    const ewMismatch = (r) => !r.isUnchecked && (hasDiff(r) || (!!r.checkStatus && r.checkStatus !== "ตรง"));
 
     /* รหัสคลังของไฟล์: จากแผ่น "ตัวกรอง" → คอลัมน์ "คลัง" → ชื่อไฟล์ */
     function detectWarehouse(file, wb) {
@@ -1543,8 +1557,12 @@
       return /ew3/i.test(file.name) ? "EW3" : "";
     }
 
-    function ingestEw(wb, file) {
-      const sheetName = wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : (wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0]);
+    function ingestEw(wb, file, type) {
+      type = type || "checked";
+      const other = wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0];
+      const sheetName = type === "checked"
+        ? (wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : other)
+        : (wb.SheetNames.includes("ยังไม่เช็ค") ? "ยังไม่เช็ค" : other);
       const ws = wb.Sheets[sheetName];
       if (!ws) throw new Error("no-sheet");
       const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
@@ -1555,16 +1573,23 @@
         XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null })
           .forEach((r) => { if (r && r[0]) meta[String(r[0]).trim()] = r[1]; });
       }
-      ew.raw = { headers, rows, meta }; ew.meta = meta; ew.fileName = file.name;
-      store.set("sx.data.ew3", ew.raw);
-      store.set("sx.data.ew3Name", ew.fileName);
+      if (type === "checked") {
+        ew.raw = { headers, rows, meta }; ew.meta = meta; ew.fileName = file.name;
+        store.set("sx.data.ew3", ew.raw);
+        store.set("sx.data.ew3Name", ew.fileName);
+      } else {
+        ew.uncheckedRaw = { headers, rows, meta }; ew.uncheckedMeta = meta; ew.uncheckedFileName = file.name;
+        store.set("sx.data.ew3Unchecked", ew.uncheckedRaw);
+        store.set("sx.data.ew3UncheckedName", ew.uncheckedFileName);
+      }
       return rows.length;
     }
 
     function ewNormalize() {
       const out = [];
-      const raw = ew.raw;
-      if (raw && raw.rows) {
+      const fallbackChecker = safeStr(ew.uncheckedMeta["ผู้เช็ค"] || ew.meta["ผู้เช็ค"]);
+      const process = (raw, isUnchecked) => {
+        if (!raw || !raw.rows) return;
         const headers = (raw.headers || []).map(safeStr);
         const idx = (names) => { for (const n of names) { const i = headers.indexOf(n); if (i !== -1) return i; } return -1; };
         const col = (names, fb) => { const i = idx(names); return i !== -1 ? i : fb; };
@@ -1582,6 +1607,7 @@
           const expDate = parseAnyDate(expRaw);
           const d = diffDays(expDate);               // เทียบกับวันนี้เสมอ (เรียลไทม์)
           const dateRaw = r[c.date];
+          const checkStatus = safeStr(r[c.status]) || (isUnchecked ? "ยังไม่เช็ค" : "");
           out.push({
             product,
             barcode: safeStr(r[c.barcode]),
@@ -1596,22 +1622,27 @@
             lotCountPcs: safeNum(r[c.lotPcs]),
             stockText: safeStr(r[c.stock]),
             totalCountText: safeStr(r[c.total]),
-            checkStatus: safeStr(r[c.status]),
+            checkStatus,
             stockPcs: safeNum(r[c.stockPcs]),
             totalCountPcs: safeNum(r[c.totalPcs]),
             diffPcs: safeNum(r[c.diff]),
             checkDisplay: formatThaiDate(parseAnyDate(dateRaw), safeStr(dateRaw)),
-            checker: safeStr(r[c.checker]),
-            vendor: (c.vendor !== -1 ? safeStr(r[c.vendor]) : "") || DEFAULT_VENDOR_MAP[product] || ""
+            checker: safeStr(r[c.checker]) || (isUnchecked ? fallbackChecker : ""),
+            vendor: (c.vendor !== -1 ? safeStr(r[c.vendor]) : "") || DEFAULT_VENDOR_MAP[product] || "",
+            isUnchecked: isUnchecked || checkStatus === "ยังไม่เช็ค"
           });
         });
-      }
+      };
+      process(ew.raw, false);
+      process(ew.uncheckedRaw, true);
       ew.rows = out;
     }
 
     /* สรุปตัวเลขของคลัง EW3 (ชิ้นนับตามจำนวน Lot นี้ เพราะสต็อก/นับรวมซ้ำทุก Lot ของสินค้าเดียวกัน) */
     function ewStats() {
-      const rows = ew.rows;
+      const all = ew.rows;
+      const rows = all.filter((r) => !r.isUnchecked);          // ชิ้น/อายุ/ส่วนต่าง นับจากไฟล์ที่เช็คแล้วเท่านั้น
+      const uncRows = all.filter((r) => r.isUnchecked);
       const prod = new Map();
       rows.forEach((r) => {
         const k = ewKey(r);
@@ -1635,7 +1666,10 @@
         expPcs: sumPcs((r) => r.expired), expLots: rows.filter((r) => r.expired).length, expSkus: products.filter((p) => p.expLots > 0).length,
         validPcs: sumPcs((r) => r.daysLeft !== null && !r.expired), validLots: rows.filter((r) => r.daysLeft !== null && !r.expired).length,
         mismatch: products.filter((p) => p.mismatch),
-        matched: products.filter((p) => !p.mismatch).length
+        matched: products.filter((p) => !p.mismatch).length,
+        uncRows: uncRows.length,
+        uncSkus: new Set(uncRows.map(ewKey)).size,
+        uncExpired: uncRows.filter((r) => r.expired).length
       };
     }
 
@@ -1644,6 +1678,7 @@
         case "expired": return r.expired;
         case "o180": return r.band === "o180";
         case "valid": return r.daysLeft !== null && !r.expired;
+        case "unchecked": return !!r.isUnchecked;
         case "diff": return ewMismatch(r);
         default: return true;
       }
@@ -1663,6 +1698,7 @@
         over_asc: (a, b) => (b.daysLeft !== null ? b.daysLeft : -999999) - (a.daysLeft !== null ? a.daysLeft : -999999),
         pcs_desc: (a, b) => (b.lotCountPcs || 0) - (a.lotCountPcs || 0),
         diff_desc: (a, b) => Math.abs(b.diffPcs || 0) - Math.abs(a.diffPcs || 0),
+        unchecked_first: (a, b) => (a.isUnchecked !== b.isUnchecked ? (a.isUnchecked ? -1 : 1) : d(a) - d(b)),
         name_asc: (a, b) => a.product.localeCompare(b.product, "th")
       };
       if (sorters[ew.sort]) list.sort(sorters[ew.sort]);
@@ -1677,9 +1713,13 @@
 
     /* ---------- EW3 rendering ---------- */
     function ewRenderMeta() {
-      const n = ew.raw && ew.raw.rows ? ew.raw.rows.length : 0;
-      $("ewFileInfo").textContent = ew.fileName ? `${ew.fileName} (${n} บรรทัด)` : n > 0 ? `${n} บรรทัด` : "ยังไม่มีไฟล์";
-      $("slotEw3").classList.toggle("has-file", n > 0);
+      const nChecked = ew.raw && ew.raw.rows ? ew.raw.rows.length : 0;
+      const nUnc = ew.uncheckedRaw && ew.uncheckedRaw.rows ? ew.uncheckedRaw.rows.length : 0;
+      const n = nChecked + nUnc;
+      $("ewFileInfo").textContent = ew.fileName ? `${ew.fileName} (${nChecked} บรรทัด)` : nChecked > 0 ? `${nChecked} บรรทัด` : "ยังไม่มีไฟล์";
+      $("slotEw3").classList.toggle("has-file", nChecked > 0);
+      $("ewUncheckedFileInfo").textContent = ew.uncheckedFileName ? `${ew.uncheckedFileName} (${nUnc} บรรทัด)` : nUnc > 0 ? `${nUnc} บรรทัด` : "ยังไม่มีไฟล์";
+      $("slotEw3Unchecked").classList.toggle("has-file", nUnc > 0);
 
       const cnt = $("tabEw3Count");
       const skus = new Set(ew.rows.map(ewKey)).size;
@@ -1690,11 +1730,12 @@
       const parts = [];
       if (n > 0) {
         parts.push('<span class="tag live">ข้อมูลจากไฟล์</span>');
-        const wh = safeStr(ew.meta["คลัง"]) || "EW3";
+        const pick = (k) => safeStr(ew.meta[k] || ew.uncheckedMeta[k]);
+        const wh = pick("คลัง") || "EW3";
         parts.push(`<span>คลัง <b>${esc(wh)}</b></span>`);
-        const dt = checkDateLabel(ew.raw, safeStr(ew.meta["ช่วงวันที่"]));
+        const dt = nChecked > 0 ? checkDateLabel(ew.raw, safeStr(ew.meta["ช่วงวันที่"])) : "";
         if (dt) parts.push(`<span>วันที่ <b>${esc(dt)}</b></span>`);
-        const who = safeStr(ew.meta["ผู้เช็ค"]);
+        const who = pick("ผู้เช็ค");
         if (who) parts.push(`<span>ผู้เช็ค <b>${esc(who)}</b></span>`);
       } else {
         parts.push("<span>ยังไม่มีข้อมูลคลัง EW3 กด “นำเข้าไฟล์” แล้วเลือกไฟล์ EW3</span>");
@@ -1705,18 +1746,20 @@
     function ewRenderSummary() {
       const s = ewStats();
       const has = ew.rows.length > 0;
-      const ok = has && s.mismatch.length === 0;
+      const ok = has && s.mismatch.length === 0 && s.uncSkus === 0;
       const big = $("ewOkBig");
-      big.textContent = !has ? "—" : ok ? "ครบ" : "ไม่ครบ";
+      big.textContent = !has ? "—" : s.mismatch.length > 0 ? "ไม่ครบ" : s.uncSkus > 0 ? "ยังเช็คไม่ครบ" : "ครบ";
       big.classList.toggle("is-ok", ok);
       big.classList.toggle("is-bad", has && !ok);
-      const pct = has ? Math.round((s.matched / s.skus) * 100) : 0;
+      const denom = s.skus + s.uncSkus;
+      const pct = has && denom > 0 ? Math.round((s.matched / denom) * 100) : 0;
       $("ewOkFill").style.width = `${pct}%`;
-      $("ewOkSub").textContent = has ? (ok ? `นับตรงกับระบบทุกรายการ (${s.matched.toLocaleString()} SKU)` : `ตรงกับระบบ ${s.matched.toLocaleString()} / ${s.skus.toLocaleString()} SKU · ไม่ตรง ${s.mismatch.length.toLocaleString()}`) : "ตรงกับระบบ 0 / 0 SKU";
-      $("ewOkRows").textContent = `${ew.rows.length.toLocaleString()} บรรทัด · ${s.pcs.toLocaleString()} ชิ้น`;
+      const uncTxt = s.uncSkus > 0 ? ` · ยังไม่เช็ค ${s.uncSkus.toLocaleString()} SKU` : "";
+      $("ewOkSub").textContent = has ? (ok ? `นับตรงกับระบบทุกรายการ (${s.matched.toLocaleString()} SKU)` : `ตรงกับระบบ ${s.matched.toLocaleString()} / ${denom.toLocaleString()} SKU${s.mismatch.length ? ` · ไม่ตรง ${s.mismatch.length.toLocaleString()}` : ""}${uncTxt}`) : "ตรงกับระบบ 0 / 0 SKU";
+      $("ewOkRows").textContent = `${ew.rows.length.toLocaleString()} บรรทัด · ${s.pcs.toLocaleString()} ชิ้น${s.uncRows ? ` · ยังไม่เช็ค ${s.uncRows.toLocaleString()} บรรทัด` : ""}`;
 
       $("ewKpiSku").textContent = s.skus.toLocaleString();
-      $("ewKpiSkuSub").textContent = `${ew.rows.length.toLocaleString()} บรรทัด (Lot)`;
+      $("ewKpiSkuSub").textContent = `${ew.rows.filter((r) => !r.isUnchecked).length.toLocaleString()} บรรทัด (Lot)${s.uncSkus ? ` · ยังไม่เช็ค ${s.uncSkus.toLocaleString()} SKU` : ""}`;
       $("ewKpiPcs").textContent = s.pcs.toLocaleString();
       $("ewKpiPcsSub").textContent = "ชิ้น ที่นับได้";
       $("ewKpiExpired").textContent = s.expPcs.toLocaleString();
@@ -1918,9 +1961,11 @@
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ewExportRows(list)), "EW3 ของเสีย");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
         ["หัวข้อสรุป", "จำนวน"],
-        ["เช็คครบหรือไม่", s.mismatch.length === 0 ? "ครบ (นับตรงกับระบบทุกรายการ)" : `ไม่ครบ (ไม่ตรง ${s.mismatch.length} SKU)`],
+        ["เช็คครบหรือไม่", s.mismatch.length > 0 ? `ไม่ครบ (ไม่ตรง ${s.mismatch.length} SKU)` : s.uncSkus > 0 ? `ยังเช็คไม่ครบ (ยังไม่เช็ค ${s.uncSkus} SKU)` : "ครบ (นับตรงกับระบบทุกรายการ)"],
+        ["ยังไม่เช็ค (SKU)", s.uncSkus],
+        ["ยังไม่เช็ค (บรรทัด)", s.uncRows],
         ["สินค้า (SKU)", s.skus],
-        ["รายการ (บรรทัด/Lot)", ew.rows.length],
+        ["รายการเช็คแล้ว (บรรทัด/Lot)", ew.rows.filter((r) => !r.isUnchecked).length],
         ["รวมทั้งหมด (ชิ้น)", s.pcs],
         ["หมดอายุแล้ว (ชิ้น)", s.expPcs],
         ["หมดอายุแล้ว (Lot)", s.expLots],
@@ -1951,7 +1996,9 @@
     function ewClearData() {
       if (!window.confirm("ล้างข้อมูลคลัง EW3 ที่โหลดอยู่? (ข้อมูลคลัง W3 จะไม่ถูกลบ)")) return;
       ew.raw = null; ew.meta = {}; ew.fileName = "";
+      ew.uncheckedRaw = null; ew.uncheckedMeta = {}; ew.uncheckedFileName = "";
       store.remove("sx.data.ew3"); store.remove("sx.data.ew3Name");
+      store.remove("sx.data.ew3Unchecked"); store.remove("sx.data.ew3UncheckedName");
       ew.filter = "all"; ew.vendor = "all"; ew.search = ""; ew.sort = "original"; ew.page = 1;
       $("ewSearch").value = ""; $("ewSortSelect").value = "original";
       ewRenderAll();
@@ -1979,6 +2026,7 @@
     function wireEw() {
       document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
       $("inputEw3").addEventListener("change", (e) => { importFiles(e.target.files, "ew3"); e.target.value = ""; });
+      $("inputEw3Unchecked").addEventListener("change", (e) => { importFiles(e.target.files, "ew3u"); e.target.value = ""; });
 
       document.querySelectorAll("[data-ew-filter]").forEach((el) => {
         el.addEventListener("click", () => { ewSetFilter(el.dataset.ewFilter); if (el.dataset.ewFilter !== "all") ewScrollToTable(); });
