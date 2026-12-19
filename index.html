@@ -340,6 +340,8 @@
     @media (min-width: 900px) { .topbar { padding: 12px 24px 0; } }
     /* mobile: keep the bar's stacking context above content so its dropdown menus are not covered */
     @media (max-width: 600px) { .topbar { position: relative; z-index: 30; padding: 10px 12px 0; } .topbar-inner { border-radius: 22px; } }
+    /* มือถือ: ปุ่มอยู่ชิดขวา และเมนูแบบดึงลงไม่ล้นจอ */
+    @media (max-width: 600px) { .actions { justify-content: flex-end; } .menu { max-width: calc(100vw - 48px); } }
     h1 { letter-spacing: -0.015em; }
     .tag { background: var(--slow-tint); border: 1px solid var(--rim); box-shadow: var(--hl); }
 
