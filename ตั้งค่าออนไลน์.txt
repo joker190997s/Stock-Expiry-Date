@@ -1,0 +1,54 @@
+ตั้งค่าโหมดออนไลน์ (ทุกคนเห็นข้อมูลชุดเดียวกัน / แก้ได้เฉพาะเจ้าของ)
+================================================================
+ใช้ Firebase ของ Google ฟรี (แผน Spark ไม่ต้องผูกบัตร) ใช้เวลาประมาณ 10 นาที
+
+1) สร้างโปรเจกต์
+   - เข้า https://console.firebase.google.com แล้วล็อกอินด้วยบัญชี Google ของเจ้าของ
+   - กด "Create a project" ตั้งชื่ออะไรก็ได้ (ปิด Google Analytics ได้)
+
+2) เปิดฐานข้อมูล
+   - เมนูซ้าย Build > Firestore Database > Create database
+   - เลือกภูมิภาค asia-southeast1 (สิงคโปร์) > เริ่มแบบ Production mode
+
+3) ใส่กฎความปลอดภัย (สำคัญ)
+   - แท็บ Rules ลบของเดิมทิ้ง แล้ววางข้อความนี้ (เปลี่ยนอีเมลเป็นของเจ้าของ) แล้วกด Publish
+
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /stock/{id} {
+           allow read: if true;
+           allow write: if request.auth != null
+                        && request.auth.token.email == 'you@gmail.com'
+                        && request.auth.token.email_verified == true
+                        && request.resource.data.json.size() < 950000;
+         }
+       }
+     }
+
+   * ใครก็อ่านได้ แต่เขียนได้เฉพาะอีเมลนี้เท่านั้น แม้คนอื่นจะเปิดโค้ดดูก็แก้ข้อมูลไม่ได้
+
+4) เปิดการเข้าสู่ระบบด้วย Google
+   - Build > Authentication > Get started > Sign-in method > Google > Enable > Save
+   - แท็บ Settings > Authorized domains > Add domain ใส่: joker190997s.github.io
+
+5) เอาค่าตั้งค่าเว็บแอป
+   - ไอคอนเฟือง > Project settings > ส่วน "Your apps" > กดไอคอน </> (Web) > ตั้งชื่อ > Register app
+   - จะเห็นก้อน firebaseConfig { apiKey, authDomain, projectId, ... } ให้คัดลอกไว้
+
+6) ใส่ค่าลงไฟล์ firebase-config.js (แก้ไฟล์เดียว)
+   export default {
+     ownerEmail: "you@gmail.com",
+     firebase: { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." }
+   };
+   (ค่า apiKey ของ Firebase ไม่ใช่รหัสลับ ความปลอดภัยอยู่ที่ Rules ในข้อ 3)
+
+7) อัปโหลดขึ้น GitHub แล้วเปิดแอปสองครั้ง
+   - เจ้าของ: เมนู ⋯ > "เข้าสู่ระบบเจ้าของ (Google)" แล้วนำเข้าไฟล์ตามปกติ
+     ข้อมูลในเครื่องเจ้าของที่มีอยู่แล้วจะถูกอัปโหลดขึ้นออนไลน์ให้อัตโนมัติครั้งแรก
+   - คนอื่น: เปิดลิงก์เฉย ๆ เห็นข้อมูลชุดเดียวกันทันที (ดูอย่างเดียว ไม่ต้องล็อกอิน)
+
+หมายเหตุ
+- ข้อมูลไฟล์ละไม่เกิน ~900,000 ตัวอักษร (ราว 2,500–3,000 บรรทัด) ถ้าใหญ่กว่านี้แอปจะแจ้งเตือน
+- คนที่เปิดแอปตอนออฟไลน์จะเห็นข้อมูลล่าสุดที่เคยโหลดไว้ในเครื่อง
+- ถ้าอยากกลับไปโหมดเดิม (เก็บในเครื่องอย่างเดียว) ให้แก้ firebase-config.js เป็น  export default null;

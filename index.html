@@ -1375,6 +1375,7 @@
     }
 
     async function importFiles(files, forcedType) {
+      if (window.__cloudReadOnly) { showToast("โหมดออนไลน์: เฉพาะเจ้าของที่เข้าสู่ระบบแล้วเท่านั้นที่นำเข้าไฟล์ได้"); return; }
       const list = [...files].filter(Boolean);
       if (!list.length) return;
       const ok = [], fail = [];
@@ -2013,6 +2014,7 @@
 
     /* ---------- data actions ---------- */
     function clearAllData() {
+      if (window.__cloudReadOnly) { showToast("โหมดออนไลน์: เฉพาะเจ้าของเท่านั้นที่ล้างข้อมูลได้"); return; }
       if (activeTab === "ew3") return ewClearData();
       if (!window.confirm("ล้างข้อมูลคลัง W3 ที่โหลดอยู่? (ข้อมูลคลัง EW3 จะไม่ถูกลบ)")) return;
       state.checkedRaw = state.uncheckedRaw = null;
@@ -2203,6 +2205,7 @@
       setTab(location.hash === "#ew3" ? "ew3" : store.get("sx.tab", "w3"), { noScroll: true });
     });
   </script>
+  <script type="module" src="./cloud.js"></script>
 
   <style>
     #pwaInstallBtn{position:fixed;right:16px;bottom:16px;z-index:9999;display:none;border:1px solid rgba(255,255,255,.65);border-radius:999px;padding:11px 18px;background:rgba(14,107,104,.92);color:#fff;font:600 14px 'Anuphan',sans-serif;box-shadow:0 8px 28px rgba(10,80,78,.25);backdrop-filter:blur(16px);cursor:pointer}

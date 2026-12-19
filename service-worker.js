@@ -6,7 +6,7 @@
  *   - Page loads are network-first (always fresh) with the cached copy as offline fallback.
  *   - The worker can never answer with "nothing": there is always a fallback page.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'stock-expiry-pwa-' + VERSION;
 const CORE = [
   './',
@@ -14,7 +14,8 @@ const CORE = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-512-maskable.png'
+  './icons/icon-512-maskable.png',
+  './cloud.js'
 ];
 const NAV_TIMEOUT_MS = 6000;
 const OFFLINE_HTML =
