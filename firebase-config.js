@@ -1,16 +1,14 @@
-/* ตั้งค่าโหมดออนไลน์ (Firebase)
- * - ปล่อยเป็น `export default null;` = แอปทำงานแบบเดิม เก็บข้อมูลในเครื่องเท่านั้น
- * - เมื่อกรอกค่าด้านล่างแล้ว ทุกคนที่เปิดลิงก์จะเห็นข้อมูลชุดเดียวกัน
- *   และเฉพาะอีเมลเจ้าของ (ownerEmail) ที่เข้าสู่ระบบแล้วเท่านั้นที่นำเข้า/ล้างข้อมูลได้
- * ดูขั้นตอนใน "ตั้งค่าออนไลน์.txt"
- *
- * ตัวอย่าง:
- * export default {
- *   ownerEmail: "you@gmail.com",
- *   firebase: {
- *     apiKey: "...", authDomain: "xxx.firebaseapp.com", projectId: "xxx",
- *     storageBucket: "xxx.appspot.com", messagingSenderId: "...", appId: "..."
- *   }
- * };
- */
-export default null;
+/* ตั้งค่าโหมดออนไลน์ (Firebase) — ดู "ตั้งค่าออนไลน์.txt"
+ * ถ้าอยากกลับไปโหมดเดิม (เก็บในเครื่องอย่างเดียว) ให้เปลี่ยนเป็น: export default null;
+ * หมายเหตุ: apiKey ของ Firebase ไม่ใช่รหัสลับ ความปลอดภัยอยู่ที่ Firestore Rules */
+export default {
+  ownerEmail: "joker190997s@gmail.com",
+  firebase: {
+    apiKey: "AIzaSyBKzuQvLloJPIKdRIkqUK2tspLfA32Tm8g",
+    authDomain: "stock-expiry-date.firebaseapp.com",
+    projectId: "stock-expiry-date",
+    storageBucket: "stock-expiry-date.firebasestorage.app",
+    messagingSenderId: "916526625560",
+    appId: "1:916526625560:web:ea36dd734b608718ee246d"
+  }
+};
