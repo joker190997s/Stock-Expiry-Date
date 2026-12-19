@@ -556,6 +556,8 @@
               <button id="btnAddStatus" type="button">＋ เพิ่มสถานะใหม่</button>
               <hr />
             </div>
+            <button id="btnShareLink" type="button">แชร์ลิงก์แอป</button>
+            <hr />
             <button id="btnClearAll" type="button" class="danger">ล้างข้อมูลทั้งหมด</button>
           </div>
         </div>
@@ -2205,6 +2207,20 @@
       ewRenderAll();
       if (window.matchMedia("(min-width: 900px)").matches) $("ewTopPanel").open = true;
       setTab(location.hash === "#ew3" ? "ew3" : store.get("sx.tab", "w3"), { noScroll: true });
+    });
+
+    /* แชร์ลิงก์แอป: ส่งเป็นข้อความลิงก์ล้วน ๆ (ไม่แนบไฟล์) ให้ LINE ฯลฯ รับได้ */
+    window.addEventListener("DOMContentLoaded", () => {
+      const btn = document.getElementById("btnShareLink"); if (!btn) return;
+      btn.addEventListener("click", async () => {
+        const url = location.origin + location.pathname.replace(/index\.html$/, "");
+        const title = "สรุปการเช็คสต็อก & วันหมดอายุ";
+        try {
+          if (navigator.share) { await navigator.share({ title, text: title + "\n" + url }); return; }
+        } catch (e) { if (e && e.name === "AbortError") return; }
+        try { await navigator.clipboard.writeText(url); showToast("คัดลอกลิงก์แล้ว วางส่งใน LINE ได้เลย"); }
+        catch (e) { window.prompt("คัดลอกลิงก์นี้แล้วส่งต่อได้เลย", url); }
+      });
     });
   </script>
   <script type="module" src="./cloud.js"></script>
