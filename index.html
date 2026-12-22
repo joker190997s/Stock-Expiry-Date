@@ -109,7 +109,7 @@
       .tile, .tile:nth-child(n+4) { grid-column: auto; }
     }
     @media (min-width: 900px) {
-      .summary { grid-template-columns: 280px 1fr; }
+      .summary { grid-template-columns: 240px 1fr; }
       .wrap { padding: 20px 24px 56px; }
     }
 
@@ -151,7 +151,7 @@
     @media (min-width: 600px) { .selects { grid-template-columns: repeat(3, minmax(0, 1fr)); } .selects .vendor { grid-column: auto; } }
     @media (min-width: 900px) {
       .toolbar { grid-template-columns: minmax(220px, 1fr) auto auto auto; align-items: center; }
-      .selects { grid-template-columns: repeat(3, 190px); }
+      .selects { grid-template-columns: repeat(3, minmax(120px, 170px)); }
       .cols-menu { display: block; }
     }
 
@@ -164,6 +164,8 @@
     .t-first { position: sticky; left: 0; z-index: 1; min-width: 250px; max-width: 360px; }
     th.t-first { z-index: 3; }
     .nowrap { white-space: nowrap; }
+    .more-row { display: flex; justify-content: center; padding: 0 12px 14px; }
+    .vcell { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
     .c-center { text-align: center; }
     .num { text-align: right; }
     .p-name { font-weight: 600; }
@@ -370,6 +372,62 @@
       #appMain { padding-bottom: 84px; }
       .toast { bottom: 96px; }
     }
+
+    /* ===== สรุปรายงาน ===== */
+    .rpt { --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647; --s-other:#9aa8ac; --grid: rgba(24,38,43,.10); --axis: rgba(24,38,43,.30); --surf: #ffffff; --tip-bg: rgba(255,255,255,.97); }
+    :root[data-theme="dark"] .rpt { --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263; --s-other:#7d8b8f; --grid: rgba(255,255,255,.10); --axis: rgba(255,255,255,.30); --surf: #191919; --tip-bg: rgba(30,40,44,.97); }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rpt { --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263; --s-other:#7d8b8f; --grid: rgba(255,255,255,.10); --axis: rgba(255,255,255,.30); --surf: #191919; --tip-bg: rgba(30,40,44,.97); } }
+    .rpt-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; margin: 0 0 14px; }
+    .rpt-f { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .rpt-spacer { flex: 1; }
+    .rpt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0 0 14px; }
+    .rpt-card, .rpt-empty { padding: 18px 18px 14px; margin: 0 0 14px; border-radius: 26px; background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--rim); box-shadow: var(--shadow), var(--hl); }
+    .rpt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+    .rpt-head h2, .rpt-empty h2 { margin: 0; font-size: 17px; }
+    .rpt-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; font-size: 13px; color: var(--ink); }
+    .rpt-legend span { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; }
+    .rpt-legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; background: var(--c); }
+    .rpt-legend em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rpt-chart { position: relative; width: 100%; min-height: 220px; }
+    .rpt-chart svg { display: block; width: 100%; overflow: visible; font-family: inherit; }
+    .rpt-chart text.ax { fill: var(--muted); font-size: 12px; }
+    .rpt-chart .gl { stroke: var(--grid); stroke-width: 1; }
+    .rpt-chart .bl { stroke: var(--axis); stroke-width: 1; }
+    .rpt-chart .band { fill: var(--brand); opacity: 0; }
+    .rpt-chart .col:hover .band, .rpt-chart .col:focus-visible .band, .rpt-chart .col.sel .band { opacity: .09; }
+    .rpt-chart .col { cursor: pointer; outline: none; }
+    .rpt-chart .tot { fill: var(--ink); font-size: 12px; font-weight: 600; text-anchor: middle; }
+    .rpt-chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .rpt-chart .dotr { stroke: var(--surf); stroke-width: 2; }
+    .rpt-chart .endl { fill: var(--ink); font-size: 12px; font-weight: 600; }
+    .rpt-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 170px; max-width: 280px; padding: 9px 11px; border-radius: 12px; background: var(--tip-bg); color: var(--ink); border: 1px solid var(--rim); box-shadow: 0 10px 28px -10px rgba(0,0,0,.35); font-size: 12.5px; line-height: 1.5; }
+    .rpt-tip b { display: block; margin-bottom: 3px; }
+    .rpt-tip .r { display: flex; align-items: center; gap: 7px; justify-content: space-between; }
+    .rpt-tip .r span:first-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .rpt-tip .r em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+    .rpt-tip i, .rpt-detail i { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--c); }
+    .rpt-detail { margin: 8px 0 4px; padding: 10px 12px; border-radius: 16px; background: rgba(127,140,145,.10); border: 1px solid var(--grid); font-size: 13.5px; }
+    .rpt-detail h3 { margin: 0 0 6px; font-size: 14px; }
+    .rpt-detail .r { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+    .rpt-detail .r .n { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .rpt-table { margin-top: 8px; font-size: 13px; }
+    .rpt-table summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
+    .rpt-table table, .rpt-vt { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rpt-table th, .rpt-table td, .rpt-vt th, .rpt-vt td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .rpt-table th:first-child, .rpt-table td:first-child, .rpt-vt th:first-child, .rpt-vt td:first-child { text-align: left; white-space: normal; }
+    .rpt-vt th { color: var(--muted); font-weight: 600; }
+    .rpt-vt .bar-cell { width: 28%; min-width: 90px; }
+    .rpt-vt .mini { display: block; height: 8px; border-radius: 4px; background: var(--c); }
+    .rpt-vt .dash { color: var(--muted); }
+    .rpt-vt td:first-child i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; background: var(--c); vertical-align: -1px; }
+    .rpt-value { opacity: .96; }
+    .rpt-value-body { position: relative; height: 150px; margin: 4px 0 10px; border-radius: 16px; border: 1.5px dashed var(--grid); color: var(--ink); overflow: hidden; }
+    .rpt-skel { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .rpt-value-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 560px); display: grid; gap: 4px; padding: 12px 16px; text-align: center; border-radius: 14px; background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--rim); }
+    .rpt-value-msg span { font-size: 13px; color: var(--muted); }
+    .rpt-value-tiles .t-num { color: var(--muted); }
+    .rpt-note { font-size: 12.5px; color: var(--muted); margin: 4px 4px 0; line-height: 1.6; }
+    @media (max-width: 600px) { .rpt-card, .rpt-empty { padding: 14px 12px 10px; border-radius: 22px; } .rpt-f, .rpt-f .sel { width: 100%; } .rpt-bar { align-items: stretch; } .rpt-vt .bar-cell { display: none; } .rpt-vt th, .rpt-vt td { padding: 6px 5px; font-size: 12.5px; } .rpt-vt th:first-child, .rpt-vt td:first-child { min-width: 120px; } }
     /* หน้าที่กำลังพัฒนา */
     .soon { position: relative; max-width: 720px; padding: 22px 22px 20px; border-radius: 26px; background: var(--sheen), var(--glass);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--rim); box-shadow: var(--shadow), var(--hl); }
@@ -783,6 +841,7 @@
       <details id="ewTopPanel" class="panel">
         <summary><span>สินค้าที่หมดอายุแล้ว <small>แยกตามสินค้า · จำนวนชิ้น</small></span><span class="chev"></span></summary>
         <ol id="ewTopList" class="urgent"></ol>
+        <div class="more-row"><button type="button" id="ewTopMore" class="btn" hidden></button></div>
       </details>
 
       <section id="ewTablePanel" class="panel" aria-label="รายการของเสียคลัง EW3">
@@ -845,15 +904,76 @@
   <div id="pageReport" hidden>
     <header class="topbar"><div class="topbar-inner"><div>
       <h1>สรุปรายงาน</h1>
-      <div class="meta"><span>ภาพรวมและแนวโน้มของทุกคลัง</span></div>
+      <div class="meta" id="rptMeta"><span>แนวโน้มของหมดอายุจากไฟล์เช็คที่นำเข้าแต่ละครั้ง</span></div>
     </div></div></header>
-    <main class="wrap">
-      <section class="soon" aria-label="ฟีเจอร์ที่วางแผนไว้">
-        <span class="soon-tag">กำลังพัฒนา</span>
-        <h2>สิ่งที่จะอยู่ในหน้านี้</h2>
-        <ul><li><b>เทียบรอบเช็คกับรอบก่อน</b><span>สต็อกขาด/เกินมากขึ้นหรือน้อยลง สินค้าไหนขาดซ้ำทุกรอบ</span></li><li><b>กราฟแนวโน้ม</b><span>ของหมดอายุกี่ชิ้นต่อเดือน แยกตาม Vendor</span></li><li><b>มูลค่าความเสียหาย</b><span>คิดเป็นเงินเมื่อใส่ต้นทุนต่อชิ้น</span></li><li><b>รายงานพร้อมส่ง</b><span>สร้าง PDF หรือภาพหน้าเดียวไว้ส่งเข้ากลุ่มไลน์</span></li></ul>
-        <p class="soon-note">ตอนนี้ยังเป็นเมนูเปล่า ๆ ก่อน แล้วค่อยเติมทีละส่วนตามลำดับที่ต้องการ</p>
+    <main class="wrap rpt">
+      <div class="rpt-bar">
+        <label class="rpt-f"><span>คลัง</span>
+          <select id="rptWh" class="sel"><option value="all">ทุกคลัง (W3 + EW3)</option><option value="W3">W3</option><option value="EW3">EW3 ของเสีย</option></select></label>
+        <label class="rpt-f"><span>ช่วงที่แสดง</span>
+          <select id="rptScope" class="sel"><option value="expired">หมดอายุแล้ว (12 เดือนล่าสุด)</option><option value="all">รวมที่กำลังจะหมดอายุ (6 เดือนก่อน – 6 เดือนหน้า)</option></select></label>
+        <label class="rpt-f"><span>นับว่า "ใกล้หมดอายุ" ภายใน</span>
+          <select id="rptSoon" class="sel"><option value="30">30 วัน</option><option value="45">45 วัน</option><option value="60">60 วัน</option><option value="75">75 วัน</option><option value="90">90 วัน</option></select></label>
+        <span class="rpt-spacer"></span>
+        <button type="button" id="rptSeed" class="btn" hidden>บันทึกข้อมูลที่โหลดอยู่</button>
+        <button type="button" id="rptClear" class="btn btn-clear" hidden>ล้างประวัติ</button>
+      </div>
+
+      <section class="rpt-empty panel" id="rptEmpty" hidden>
+        <h2>ยังไม่มีประวัติสำหรับสรุปรายงาน</h2>
+        <p>นำเข้าไฟล์เช็คสต๊อก W3 หรือไฟล์ EW3 (ที่เช็คแล้ว) ระบบจะบันทึกแต่ละรอบให้เองโดยอัตโนมัติ ไฟล์ที่ยังไม่เช็คจะไม่ถูกบันทึกเพราะยังไม่มีจำนวนชิ้น</p>
+        <p id="rptEmptyHint" class="t-sub"></p>
       </section>
+
+      <div id="rptBody">
+        <section class="tiles rpt-tiles" aria-label="ตัวเลขสำคัญ">
+          <div class="tile is-expired"><span class="t-label"><i class="dot"></i>หมดอายุแล้ว (ชิ้น)</span><span id="rptK1" class="t-num">0</span><span id="rptK1s" class="t-sub"></span></div>
+          <div class="tile is-promo"><span class="t-label"><i class="dot"></i>หมดอายุเดือนนี้ (ชิ้น)</span><span id="rptK2" class="t-num">0</span><span id="rptK2s" class="t-sub"></span></div>
+          <div class="tile is-slow"><span class="t-label"><i class="dot"></i><span id="rptK3l">ใกล้หมดอายุ ≤ 75 วัน (ชิ้น)</span></span><span id="rptK3" class="t-num">0</span><span id="rptK3s" class="t-sub"></span></div>
+          <div class="tile is-diff"><span class="t-label"><i class="dot"></i>รอบเช็คที่บันทึก</span><span id="rptK4" class="t-num">0</span><span id="rptK4s" class="t-sub"></span></div>
+        </section>
+
+        <section class="panel rpt-card" aria-labelledby="rptT1">
+          <div class="rpt-head"><h2 id="rptT1">ของหมดอายุต่อเดือน แยกตาม Vendor</h2><span id="rptT1s" class="t-sub"></span></div>
+          <div id="rptLegend" class="rpt-legend"></div>
+          <div id="rptChart1" class="rpt-chart" role="img" aria-label="แผนภูมิแท่งซ้อน จำนวนชิ้นที่หมดอายุต่อเดือน แยกตาม Vendor"></div>
+          <div id="rptDetail" class="rpt-detail" aria-live="polite"></div>
+          <details class="rpt-table"><summary>ดูเป็นตาราง</summary><div class="tbl-wrap"><table id="rptTable1"></table></div></details>
+        </section>
+
+        <section class="panel rpt-card" aria-labelledby="rptT2">
+          <div class="rpt-head"><h2 id="rptT2">แนวโน้มของหมดอายุคงค้างในแต่ละรอบเช็ค</h2><span class="t-sub">ชิ้นที่หมดอายุ ณ วันที่เช็คของแต่ละรอบ</span></div>
+          <div id="rptLegend2" class="rpt-legend"></div>
+          <div id="rptChart2" class="rpt-chart" role="img" aria-label="แผนภูมิเส้น จำนวนชิ้นที่หมดอายุคงค้างในแต่ละรอบเช็ค"></div>
+          <details class="rpt-table"><summary>ดูเป็นตาราง</summary><div class="tbl-wrap"><table id="rptTable2"></table></div></details>
+        </section>
+
+        <section class="panel rpt-card" aria-labelledby="rptT3">
+          <div class="rpt-head"><h2 id="rptT3">สรุปแยกตาม Vendor</h2><span class="t-sub">ตามคลังและช่วงที่เลือก (ทุกเดือน)</span></div>
+          <div class="tbl-wrap"><table id="rptVendorTable" class="rpt-vt"></table></div>
+        </section>
+      </div>
+
+      <section class="panel rpt-card rpt-value" aria-labelledby="rptT4">
+        <div class="rpt-head"><h2 id="rptT4">มูลค่าของเสียที่หมดอายุ (บาท)</h2><span class="soon-tag">รอข้อมูลต้นทุน</span></div>
+        <div class="rpt-value-body">
+          <svg viewBox="0 0 600 150" preserveAspectRatio="none" class="rpt-skel" aria-hidden="true">
+            <g stroke="currentColor" stroke-opacity=".18" stroke-width="1"><path d="M40 20H590M40 60H590M40 100H590"/></g>
+            <path d="M40 135H590" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/>
+          </svg>
+          <div class="rpt-value-msg">
+            <b>ยังไม่มีข้อมูลต้นทุนต่อชิ้น จึงยังไม่คำนวณ</b>
+            <span>เมื่อมีข้อมูลต้นทุน ระบบจะคำนวณมูลค่า = จำนวนชิ้นที่หมดอายุ × ต้นทุนต่อชิ้น แล้วแสดงเป็นกราฟรายเดือนและแยกตาม Vendor ในพื้นที่นี้</span>
+          </div>
+        </div>
+        <div class="tiles rpt-tiles rpt-value-tiles">
+          <div class="tile"><span class="t-label">มูลค่าที่หมดอายุสะสม</span><span class="t-num">—</span><span class="t-sub">บาท</span></div>
+          <div class="tile"><span class="t-label">มูลค่าเดือนนี้</span><span class="t-num">—</span><span class="t-sub">บาท</span></div>
+          <div class="tile"><span class="t-label">Vendor ที่มูลค่าสูงสุด</span><span class="t-num">—</span><span class="t-sub">&nbsp;</span></div>
+        </div>
+      </section>
+
+      <p class="rpt-note">วิธีคำนวณ: เก็บทุก Lot จากไฟล์เช็คที่นำเข้า (ใช้จำนวนชิ้นของแต่ละ Lot) แล้วจัดเข้าเดือนตามวันหมดอายุ ถ้า Lot เดิมปรากฏในหลายรอบหรือย้ายจาก W3 ไป EW3 จะนับครั้งเดียวด้วยข้อมูลรอบล่าสุด ข้อมูลชุดนี้จะถูกใช้ในหน้า “แนะนำสั่งซื้อ”</p>
     </main>
   </div>
   <div id="pageOrder" hidden>
@@ -866,6 +986,7 @@
         <span class="soon-tag">กำลังพัฒนา</span>
         <h2>สิ่งที่จะอยู่ในหน้านี้</h2>
         <ul><li><b>ความเสี่ยงขายไม่ทัน</b><span>ดูอัตราการขายแล้วเตือนว่ารายการไหนควรจัดโปรตอนนี้</span></li><li><b>ปริมาณที่ควรสั่ง</b><span>ลดการสั่งสินค้าที่ขายช้าและมักเหลือจนหมดอายุ</span></li><li><b>ลำดับความสำคัญ</b><span>เรียงรายการที่ต้องตัดสินใจก่อนจากอายุคงเหลือและยอดขาย</span></li></ul>
+        <p id="orderDataNote" class="soon-note"></p>
         <p class="soon-note">หน้านี้ต้องมีข้อมูลยอดขาย (เช่น ไฟล์ Excel ยอดขายรายเดือน) เพิ่มเติม จึงจะคำนวณได้ ตอนนี้ยังเป็นเมนูเปล่า ๆ ก่อน</p>
       </section>
     </main>
@@ -914,7 +1035,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script>
-        const DEFAULT_VENDOR_MAP = {"MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสเผ็ด 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BMMN10@นิสชิน รสหมูมะนาว 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวัน 5รส 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวัน 5รส 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "MNS6@นิสชินคัพ มินิ รสซีฟู้ด 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCCB5@นิสชิน บิ๊กแพค รสไก่เผ็ดเกาหลีชีส 86ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDR6@นิสชินคัพ มินิ รสหมูแดง 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTZ6@นิสชินคัพ นูดเดิล แห้ง รสต้มยำกุ้งชีส 75ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTS6@นิสชินคัพ นูดเดิล รสต้มยำกุ้งน้ำข้น 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MNM6@นิสชินคัพ มินิ รสหมูสับ 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTLM5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสลาบหมูสับ 70ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCD5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสซอสครีมต้มยำมันกุ้ง 71ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDS6@นิสชินคัพ มินิ รสสาหร่าย 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDK6@นิสชินคัพ มินิ รสปู 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDC6@นิสชินคัพ มินิ รสไก่ผสมข้าวโพด 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTD6@นิสชินคัพ นูดเดิล แห้ง รสซอสครีมต้มยำมันกุ้ง 73ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCC5@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDZ6@นิสชินคัพ มินิ รสครีมมีชีส 44ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสหม่าล่า 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCC@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "COS6@นิสชินคัพ นูดเดิล รสซุปทะเลน้ำข้น 74ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BCMP10@นิสชิน รสหมูสับ 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCZ6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลีชีส 69ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCC5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสปูทะเลผัดผงกะหรี่ 73ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMA6@นิสชินคัพ นูดเดิล รสหม่าล่า 72ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCJ5@นิสชิน รสเผ็ดเกาหลี 60ก.P5 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BSTJ5@นิสชิน รสสไปซีมะเขือเทศ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CCT6@นิสชินคัพ นูดเดิล รสต้มยำน้ำข้นรวมมิตร 76ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMP6@นิสชินคัพ นูดเดิล รสหมูสับ 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCJ6@นิสชินคัพ รสเผ็ดเกาหลี 68ก.P6 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เดลี่บีนส์แอนด์ดรายด์ฟรุตส์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKRH5@นิสชิน รสซุปเกาหลีฮอตแอนด์สไปซี่ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCC6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลี 71ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHL5@นิสชิน รสฮอต ชิลลี่ ล็อบสเตอร์ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCE@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC5@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า มิกซ์บีนส์แอนด์นัทท์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า มิกซ์บีนส์แอนด์ฟรุต 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCE5@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCV6@นิสชินคัพ พรีเมียม รสซุปเกาหลีกลิ่นพริกภูเขาไฟ 68ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCS5@นิสชิน รสไก่เผ็ดไข่เค็ม 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCS5@นิสชิน ไทยซิกเนเจอร์ รสต้มยำกุ้งน้ำข้น 72ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCB5@นิสชิน รสไก่เผ็ดคาโบนาร่า 60ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "เบงเบง ช็อกโกแล็ต 20ก.12ชิ้น": "บจก. ซีโน-แปซิฟิคเทรดดิ้ง (ไทยแลนด์)", "ฉัตร ข้าวกล้องหอมมะลิ 2กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "จินยี่ กลิ่นแอปเปิ้ลโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นองุ่นโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นมะนาวโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "คริสตัล น้ำดื่ม 600มล.": "บริษัท เสริมสุข จำกัด (มหาชน)", "จินยี่ กลิ่นส้มโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นเลมอนโซดา 600มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสตรอเบอร์รี่โซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นแตงโมโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสับปะรดโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 72ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ฉัตร ชากังราว ทอง 14กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร เพชร ข้าวหอม100% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวหอมมะลิใหม่ 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวเหนียวอีสาน 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ทอง ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 40กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 300มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "ฉัตร ชากังราว ทอง 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ส้ม ข้าวหอมผสม70% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 600มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "เชนไดร้ท์ 1 กป.ส้ม 450มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "อัคนี ไฟแช็ก หุ้ม": "หจก. อุตสาหกรรมไฟแช็คไทย", "ยืดเยี่ยม ยางวงใหญ่ แดง 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "ยืดเยี่ยม ยางวงใหญ่ เขียว 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "BCMA5@นิสชิน แห้ง รสหม่าล่า 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "คอลเกต แปรงเด็ก บาร์บี้แบตแมน 2-5ปี": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "คอลเกต ยอดนิยม 100ก.": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "ดาวน์นี่ ปรับผ้านุ่มสวนดอกไม้ผลิ 20มล.": "บจก. ยาคอบส์ ดาวเออร์ ทีเอช", "ผึ้ง น้ำตาลทรายขาว 50กก.": "บจก. น้ำตาลราชบุรี", "พื้น มาจิคลีน เบอรี่ 400 มล. แพ็ค3": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "มิตรผล น้ำตาลทรายขาว กส.เขียว 1กก.": "บริษัท น้ำตาลมิตรผล จำกัด", "ลอรีเอะซอฟท์แอนด์เซฟ ไนท์35ซม4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะซอฟท์แอนด์เซฟ แมกซี่ปีก4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะ ซอฟท์แอนด์เซฟ สลิม 20 ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะSS สลิมปีก 4ชิ้น 12 ฟรี 1แพค": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค คลีน แอดวานซ์ สูตรน้ำ 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ เซ็กซี่ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 2700กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ ชมพู 250 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 250 มล. แพ็ค 6": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)"};
+        const DEFAULT_VENDOR_MAP = {"MNT6@นิสชินคัพ มินิ รสต้มยำกุ้ง 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสเผ็ด 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BMMN10@นิสชิน รสหมูมะนาว 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวัน 5รส 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวัน 5รส 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "MNS6@นิสชินคัพ มินิ รสซีฟู้ด 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCCB5@นิสชิน บิ๊กแพค รสไก่เผ็ดเกาหลีชีส 86ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDR6@นิสชินคัพ มินิ รสหมูแดง 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTZ6@นิสชินคัพ นูดเดิล แห้ง รสต้มยำกุ้งชีส 75ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTS6@นิสชินคัพ นูดเดิล รสต้มยำกุ้งน้ำข้น 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MNM6@นิสชินคัพ มินิ รสหมูสับ 30ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTLM5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสลาบหมูสับ 70ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCD5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสซอสครีมต้มยำมันกุ้ง 71ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDS6@นิสชินคัพ มินิ รสสาหร่าย 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDK6@นิสชินคัพ มินิ รสปู 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDC6@นิสชินคัพ มินิ รสไก่ผสมข้าวโพด 40ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CTD6@นิสชินคัพ นูดเดิล แห้ง รสซอสครีมต้มยำมันกุ้ง 73ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCC5@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "MDZ6@นิสชินคัพ มินิ รสครีมมีชีส 44ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "มังกี้คิง เส้นบุก รสหม่าล่า 23ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCC@นิสชิน รสไก่เผ็ดเกาหลีชีส 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "COS6@นิสชินคัพ นูดเดิล รสซุปทะเลน้ำข้น 74ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BCMP10@นิสชิน รสหมูสับ 60ก. P10": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCZ6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลีชีส 69ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCC5@นิสชิน ไทยซิกเนเจอร์ แห้ง รสปูทะเลผัดผงกะหรี่ 73ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMA6@นิสชินคัพ นูดเดิล รสหม่าล่า 72ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCJ5@นิสชิน รสเผ็ดเกาหลี 60ก.P5 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BSTJ5@นิสชิน รสสไปซีมะเขือเทศ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CCT6@นิสชินคัพ นูดเดิล รสต้มยำน้ำข้นรวมมิตร 76ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMP6@นิสชินคัพ นูดเดิล รสหมูสับ 77ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCJ6@นิสชินคัพ รสเผ็ดเกาหลี 68ก.P6 TKKJ": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า เดลี่บีนส์แอนด์ดรายด์ฟรุตส์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 15ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKRH5@นิสชิน รสซุปเกาหลีฮอตแอนด์สไปซี่ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCC6@นิสชินคัพ พรีเมียม แห้ง รสไก่เผ็ดเกาหลี 71ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHL5@นิสชิน รสฮอต ชิลลี่ ล็อบสเตอร์ 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCE@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKHC5@นิสชิน รสไก่เผ็ดเกาหลี 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "ชาช่า มิกซ์บีนส์แอนด์นัทท์ 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ชาช่า มิกซ์บีนส์แอนด์ฟรุต 30ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "BKCE5@นิสชิน รสเอ็กซ์ตรีมไก่เผ็ด 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "PCV6@นิสชินคัพ พรีเมียม รสซุปเกาหลีกลิ่นพริกภูเขาไฟ 68ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCS5@นิสชิน รสไก่เผ็ดไข่เค็ม 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BTCS5@นิสชิน ไทยซิกเนเจอร์ รสต้มยำกุ้งน้ำข้น 72ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BKCB5@นิสชิน รสไก่เผ็ดคาโบนาร่า 60ก.P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "เบงเบง ช็อกโกแล็ต 20ก.12ชิ้น": "บจก. ซีโน-แปซิฟิคเทรดดิ้ง (ไทยแลนด์)", "ฉัตร ข้าวกล้องหอมมะลิ 2กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "จินยี่ กลิ่นแอปเปิ้ลโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นองุ่นโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นมะนาวโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "คริสตัล น้ำดื่ม 600มล.": "บริษัท เสริมสุข จำกัด (มหาชน)", "จินยี่ กลิ่นส้มโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นเลมอนโซดา 600มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสตรอเบอร์รี่โซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นแตงโมโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "จินยี่ กลิ่นสับปะรดโซดา 500มล.": "บจก. จินยี่ ฟู้ด", "ชาช่า เมล็ดทานตะวันรสมะพร้าว 72ก.": "บริษัท ไบ่ ลี่ เอ็นเตอร์ไพร์ส จำกัด", "ฉัตร ชากังราว ทอง 14กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร เพชร ข้าวหอม100% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวหอมมะลิใหม่ 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร แบล็คพิงค์ ข้าวหอมมะลิ100% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ข้าวเหนียวอีสาน 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ทอง ข้าวหอมมะลิ100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 1กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 40กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร น้ำเงิน ข้าวขาว5% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร อุบลม่วง ข้าวหอม100% 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 300มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "ฉัตร ชากังราว ทอง 5กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "ฉัตร ส้ม ข้าวหอมผสม70% 15กก.": "บจก.ซี.พี.ฟู้ดสโตร์", "เชนไดร้ท์ 1 กป.ส้ม 600มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "เชนไดร้ท์ 1 กป.ส้ม 450มล.": "บมจ. เชอร์วู้ด คอร์ปอเรชั่น (ประเทศไทย)", "อัคนี ไฟแช็ก หุ้ม": "หจก. อุตสาหกรรมไฟแช็คไทย", "ยืดเยี่ยม ยางวงใหญ่ แดง 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "ยืดเยี่ยม ยางวงใหญ่ เขียว 500ก.": "บจก. โปรเกรส อินเตอร์ รับเบอร์", "BCMA5@นิสชิน แห้ง รสหม่าล่า 60ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "คอลเกต แปรงเด็ก บาร์บี้แบตแมน 2-5ปี": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "คอลเกต ยอดนิยม 100ก.": "บจก. คอลเกต-ปาล์มโอลีฟ (ประเทศไทย)", "ดาวน์นี่ ปรับผ้านุ่มสวนดอกไม้ผลิ 20มล.": "บจก. ยาคอบส์ ดาวเออร์ ทีเอช", "ผึ้ง น้ำตาลทรายขาว 50กก.": "บจก. น้ำตาลราชบุรี", "พื้น มาจิคลีน เบอรี่ 400 มล. แพ็ค3": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "มิตรผล น้ำตาลทรายขาว กส.เขียว 1กก.": "บริษัท น้ำตาลมิตรผล จำกัด", "ลอรีเอะซอฟท์แอนด์เซฟ ไนท์35ซม4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะซอฟท์แอนด์เซฟ แมกซี่ปีก4ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะ ซอฟท์แอนด์เซฟ สลิม 20 ชิ้น": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ลอรีเอะSS สลิมปีก 4ชิ้น 12 ฟรี 1แพค": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค คลีน แอดวานซ์ สูตรน้ำ 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ เซ็กซี่ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 250กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "แอทแทค อีซี่ แฮปปี้ สวีท 2700กรัม": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ ชมพู 250 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 2500 มล.": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)", "ไฮเตอร์ เหลือง 250 มล. แพ็ค 6": "บจก. คาโอ อินดัสเตรียล (ประเทศไทย)","BKHCB5@นิสชิน บิ๊กแพค รสไก่เผ็ดเกาหลี 85ก. P5": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "CMN6@นิสชินคัพ นูดเดิล รสหมูมะนาว 76ก. P6": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)", "BCMP@นิสชิน รสหมูสับ 60ก. P30": "บจก. นิสชิน ฟูดส์ (ไทยแลนด์)"};
 
 
     const COLUMNS = [
@@ -1120,6 +1241,7 @@
             totalCountPcs: safeNum(r[cTotalCountPcs]),
             diffPcs: safeNum(r[cDiffPcs]),
             checkDisplay: formatThaiDate(checkDate, safeStr(dateRaw)),
+            checkDate,
             checker: safeStr(r[cChecker]) || (isUnchecked ? fallbackChecker : ""),
             vendor: (cVendor !== -1 ? safeStr(r[cVendor]) : "") || DEFAULT_VENDOR_MAP[product] || "",
             remainingText,
@@ -1327,7 +1449,7 @@
         case "count": return dash(r.totalCountText);
         case "diff": return diffCell(r);
         case "check": return checkBadge(r);
-        case "vendor": return dash(r.vendor);
+        case "vendor": return r.vendor ? `<span class="vcell" title="${esc(r.vendor)}">${esc(r.vendor)}</span>` : dash(r.vendor);
         case "wh": return dash(r.wh);
         case "lotPcs": return fmtNum(r.lotCountPcs);
         case "stockPcs": return fmtNum(r.stockPcs);
@@ -1486,7 +1608,7 @@
       const list = [...files].filter(Boolean);
       if (!list.length) return;
       const ok = [], fail = [];
-      let gotEw = false, gotW3 = false;
+      let gotEw = false, gotW3 = false, gotEwChecked = false, gotW3Checked = false;
       for (const f of list) {
         if (!/\.xlsx?$/i.test(f.name)) { fail.push(f.name); continue; }
         try {
@@ -1497,13 +1619,13 @@
           if (ewForced || wh === "EW3") {
             const t = forcedType === "ew3u" ? "unchecked" : forcedType === "ew3" ? "checked" : detectType(f, wb);
             const n = ingestEw(wb, f, t);
-            gotEw = true;
+            gotEw = true; if (t === "checked") gotEwChecked = true;
             ok.push(`${f.name} → EW3 ${t === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
             continue;
           }
           const type = forcedType || detectType(f, wb);
           const n = ingest(wb, f, type);
-          gotW3 = true;
+          gotW3 = true; if (type === "checked") gotW3Checked = true;
           ok.push(`${f.name} → ${type === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
         } catch (err) {
           const m = err && err.message;
@@ -1515,8 +1637,11 @@
       if (gotEw && !gotW3) setTab("ew3");        // ไปแท็บที่เพิ่งนำเข้าให้เห็นผลทันที
       else if (gotW3 && !gotEw) setTab("w3");
       if (ok.length) { state.page = 1; renderAll(); }
-      if (ok.length && !fail.length) showToast(`นำเข้าสำเร็จ: ${ok.join(", ")}`);
-      else if (ok.length) showToast(`นำเข้าได้ ${ok.length} ไฟล์ · อ่านไม่ได้: ${fail.join(", ")}`);
+      let recorded = false;
+      try { if (gotW3Checked && rptRecord("W3")) recorded = true; if (gotEwChecked && rptRecord("EW3")) recorded = true; if (recorded) rptRender(); } catch (e) { /* ประวัติรายงานต้องไม่ทำให้การนำเข้าล้มเหลว */ }
+      const recTxt = recorded ? " · บันทึกลงสรุปรายงานแล้ว" : "";
+      if (ok.length && !fail.length) showToast(`นำเข้าสำเร็จ: ${ok.join(", ")}${recTxt}`);
+      else if (ok.length) showToast(`นำเข้าได้ ${ok.length} ไฟล์ · อ่านไม่ได้: ${fail.join(", ")}${recTxt}`);
       else showToast(fail.some((x) => x.includes("ไม่ใช่ไฟล์คลัง EW3")) ? `ช่องนี้รับเฉพาะไฟล์คลัง EW3: ${fail.join(", ")}` : `อ่านไฟล์ไม่ได้: ${fail.join(", ")} (ต้องเป็น .xlsx)`);
     }
 
@@ -1723,6 +1848,7 @@
             totalCountPcs: safeNum(r[c.totalPcs]),
             diffPcs: safeNum(r[c.diff]),
             checkDisplay: formatThaiDate(parseAnyDate(dateRaw), safeStr(dateRaw)),
+            checkDate: parseAnyDate(dateRaw),
             checker: safeStr(r[c.checker]) || (isUnchecked ? fallbackChecker : ""),
             vendor: (c.vendor !== -1 ? safeStr(r[c.vendor]) : "") || DEFAULT_VENDOR_MAP[product] || "",
             isUnchecked: isUnchecked || checkStatus === "ยังไม่เช็ค"
@@ -1878,6 +2004,7 @@
       $("ewTopList").innerHTML = list.length === 0
         ? '<li class="empty"><p>ไม่มีสินค้าที่หมดอายุแล้ว</p></li>'
         : list.map((p, i) => {
+          if (!ew.topAll && i >= 8) return "";
           const o = p.oldestRow;
           const extra = p.validPcs > 0 ? ` · ยังไม่หมดอายุ ${p.validPcs.toLocaleString()} ชิ้น` : "";
           return `
@@ -1891,6 +2018,9 @@
             </button>
           </li>`;
         }).join("");
+      const mb = $("ewTopMore");
+      mb.hidden = list.length <= 8;
+      mb.textContent = ew.topAll ? "แสดงน้อยลง" : `ดูทั้งหมด (${list.length} รายการ)`;
     }
 
     function ewRenderVendorOptions() {
@@ -1952,7 +2082,7 @@
         case "count": return dash(r.totalCountText);
         case "diff": return diffCell(r);
         case "check": return ewCheckBadge(r);
-        case "vendor": return dash(r.vendor);
+        case "vendor": return r.vendor ? `<span class="vcell" title="${esc(r.vendor)}">${esc(r.vendor)}</span>` : dash(r.vendor);
         case "wh": return dash(r.wh);
         case "stockPcs": return fmtNum(r.stockPcs);
         case "countPcs": return fmtNum(r.totalCountPcs);
@@ -2119,6 +2249,240 @@
       if (!(opts && opts.noScroll)) window.scrollTo({ top: 0 });
     }
 
+
+    /* ================= สรุปรายงาน: ประวัติรอบเช็ค + กราฟแนวโน้ม ================= */
+    const emptyHist = () => ({ v: 1, snaps: [], ledger: {} });
+    const RPT_SOON_OPTS = [30, 45, 60, 75, 90];
+    const rpt = { soon: (() => { const v = parseInt(store.get("sx.rptSoon", 75), 10); return RPT_SOON_OPTS.includes(v) ? v : 75; })(), hist: store.get("sx.data.history", null) || emptyHist(), wh: "all", scope: "expired", month: null };
+    const RPT_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
+    const RPT_OTHER = "var(--s-other)";
+    const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    const monthLabel = (ym) => { const [y, m] = ym.split("-").map(Number); return `${TH_MONTHS[m - 1]} ${String((y + 543) % 100).padStart(2, "0")}`; };
+    const isoDay = (d) => d.toISOString().slice(0, 10);
+    const todayISO = () => isoDay(todayUTC());
+    const ymAdd = (ym, n) => { const [y, m] = ym.split("-").map(Number); const t = y * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+    const fmtN = (n) => Number(n || 0).toLocaleString("en-US");
+    const NO_VENDOR = "ไม่ระบุ Vendor";
+
+    /* บันทึกรอบเช็คจากข้อมูลที่โหลดอยู่ (เฉพาะไฟล์ที่เช็คแล้ว) */
+    function rptRecord(wh) {
+      const src = wh === "W3" ? state.rows : ew.rows;
+      const fileName = wh === "W3" ? state.checkedFileName : ew.fileName;
+      const rows = src.filter((r) => !r.isUnchecked);
+      if (!rows.length) return null;
+      let check = null;
+      rows.forEach((r) => { if (r.checkDate && (!check || r.checkDate > check)) check = r.checkDate; });
+      if (!check) { const m = wh === "W3" ? state.checkedMeta : ew.meta; const first = safeStr(m["ช่วงวันที่"]).split(/[–-]/)[0]; check = parseAnyDate(first.trim()); }
+      const checkISO = isoDay(check || todayUTC());
+      const lots = rows.filter((r) => r.expDate && (r.lotCountPcs || 0) > 0);
+      let pcs = 0, expPcs = 0, expLots = 0;
+      lots.forEach((r) => { pcs += r.lotCountPcs; if (isoDay(r.expDate) < checkISO) { expPcs += r.lotCountPcs; expLots++; } });
+      const h = rpt.hist, id = `${wh}|${checkISO}`;
+      h.snaps = h.snaps.filter((x) => x.id !== id);
+      h.snaps.push({ id, wh, check: checkISO, at: new Date().toISOString(), file: fileName || "", lots: lots.length, pcs, expPcs, expLots });
+      h.snaps.sort((a, b) => (a.check < b.check ? -1 : a.check > b.check ? 1 : a.at < b.at ? -1 : 1));
+      lots.forEach((r) => {
+        const e = isoDay(r.expDate), key = `${r.barcode || r.product}|${r.lot}|${e}`, old = h.ledger[key];
+        if (!old || old[7] <= checkISO) h.ledger[key] = [wh, r.barcode, r.product, r.lot, e, r.lotCountPcs, r.vendor || NO_VENDOR, checkISO];
+      });
+      let json = JSON.stringify(h);
+      if (json.length > 850000) {   // ป้องกันเกินขนาดเอกสารออนไลน์: ตัด Lot เก่าสุดออก
+        Object.entries(h.ledger).sort((a, b) => (a[1][7] < b[1][7] ? -1 : 1)).slice(0, Math.ceil(Object.keys(h.ledger).length * 0.2)).forEach(([k]) => delete h.ledger[k]);
+      }
+      store.set("sx.data.history", h);
+      return h.snaps.find((x) => x.id === id);
+    }
+
+    /* คำนวณสรุปจากประวัติ — แยกออกมาเพื่อให้ทดสอบได้ */
+    function rptCompute() {
+      const lots = Object.values(rpt.hist.ledger).map((a) => ({ wh: a[0], barcode: a[1], product: a[2], lot: a[3], exp: a[4], pcs: a[5], vendor: (a[6] === NO_VENDOR && DEFAULT_VENDOR_MAP[a[2]]) || a[6] }));
+      const today = todayISO(), curYm = today.slice(0, 7);
+      // สีของ Vendor ผูกกับชื่อ Vendor (จัดอันดับจากทุกข้อมูล ไม่เปลี่ยนตามตัวกรอง)
+      const tot = {}; lots.forEach((l) => { tot[l.vendor] = (tot[l.vendor] || 0) + l.pcs; });
+      const ranked = Object.keys(tot).sort((a, b) => tot[b] - tot[a] || a.localeCompare(b, "th"));
+      const top = ranked.slice(0, 6), colorOf = (v) => { const i = top.indexOf(v); return i === -1 ? RPT_OTHER : RPT_COLORS[i]; };
+      const keyOf = (v) => (top.includes(v) ? v : "อื่น ๆ");
+      const inWh = (l) => rpt.wh === "all" || l.wh === rpt.wh;
+      const sel = lots.filter((l) => inWh(l) && (rpt.scope === "all" || l.exp < today));
+      const winStart = rpt.scope === "expired" ? ymAdd(curYm, -11) : ymAdd(curYm, -5);
+      const months = []; for (let i = 0; i < 12; i++) months.push(ymAdd(winStart, i));
+      const byMonth = {}; months.forEach((m) => { byMonth[m] = {}; });
+      let outside = 0;
+      sel.forEach((l) => { const m = l.exp.slice(0, 7); if (byMonth[m]) byMonth[m][keyOf(l.vendor)] = (byMonth[m][keyOf(l.vendor)] || 0) + l.pcs; else outside += l.pcs; });
+      const series = top.slice(); if (sel.some((l) => !top.includes(l.vendor)) || lots.some((l) => !top.includes(l.vendor))) series.push("อื่น ๆ");
+      const monthTotals = months.map((m) => Object.values(byMonth[m]).reduce((a, b) => a + b, 0));
+      // ตารางแยก Vendor (ทุกเดือน ตามตัวกรอง)
+      const vend = {}; sel.forEach((l) => { const o = vend[l.vendor] || (vend[l.vendor] = { vendor: l.vendor, pcs: 0, lots: 0 }); o.pcs += l.pcs; o.lots++; });
+      const vendors = Object.values(vend).sort((a, b) => b.pcs - a.pcs);
+      // ตัวเลขสำคัญ
+      const base = lots.filter(inWh), expd = base.filter((l) => l.exp < today);
+      const dSoon = (() => { const t = new Date(todayUTC().getTime() + rpt.soon * 86400000); return isoDay(t); })();
+      const kpi = {
+        expiredPcs: expd.reduce((a, l) => a + l.pcs, 0), expiredLots: expd.length, expiredSkus: new Set(expd.map((l) => l.barcode || l.product)).size,
+        monthPcs: expd.filter((l) => l.exp.slice(0, 7) === curYm).reduce((a, l) => a + l.pcs, 0),
+        soonPcs: base.filter((l) => l.exp >= today && l.exp <= dSoon).reduce((a, l) => a + l.pcs, 0),
+        soonLots: base.filter((l) => l.exp >= today && l.exp <= dSoon).length
+      };
+      const snaps = rpt.hist.snaps.filter((x) => rpt.wh === "all" || x.wh === rpt.wh);
+      return { months, byMonth, monthTotals, series, colorOf, top, vendors, outside, kpi, snaps, today, lotCount: lots.length };
+    }
+
+    /* ---------- วาดกราฟ (SVG เขียนเอง) ---------- */
+    function niceScale(max) {
+      const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+      if (max <= 0) return { max: 5, step: 1 };
+      const step = steps.find((s) => max / s <= 5) || 100000;
+      return { max: Math.ceil(max / step) * step, step };
+    }
+    const svgEl = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" focusable="false">${inner}</svg>`;
+
+    function rptTip(wrap, html, x, y) {
+      let tip = wrap.querySelector(".rpt-tip");
+      if (!tip) { tip = document.createElement("div"); tip.className = "rpt-tip"; wrap.appendChild(tip); }
+      tip.innerHTML = html; tip.hidden = false;
+      const w = wrap.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight;
+      tip.style.left = Math.max(4, Math.min(w - tw - 4, x - tw / 2)) + "px";
+      tip.style.top = Math.max(0, y - th - 10) + "px";
+    }
+    const rptTipHide = (wrap) => { const t = wrap.querySelector(".rpt-tip"); if (t) t.hidden = true; };
+    const swatch = (c) => `<i style="--c:${c}"></i>`;
+
+    function rptChart1(R) {
+      const wrap = $("rptChart1"); wrap.innerHTML = "";
+      const W = Math.max(280, wrap.clientWidth || 640), H = 300, ml = 44, mr = 8, mt = 22, mb = 34;
+      const pw = W - ml - mr, ph = H - mt - mb;
+      const sc = niceScale(Math.max(...R.monthTotals, 0));
+      const y = (v) => mt + ph - (v / sc.max) * ph;
+      const band = pw / R.months.length, bw = Math.min(24, band * 0.62);
+      let g = "";
+      for (let v = 0; v <= sc.max; v += sc.step) g += `<line class="${v === 0 ? "bl" : "gl"}" x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ml - 8}" y="${y(v) + 4}" text-anchor="end">${fmtN(v)}</text>`;
+      // เว้นป้ายเดือนเมื่อจอแคบ
+      const every = band >= 34 ? 1 : 2;
+      R.months.forEach((m, i) => {
+        const cx = ml + band * i + band / 2, parts = R.series.map((s) => [s, R.byMonth[m][s] || 0]).filter((p) => p[1] > 0);
+        let acc = 0, segs = "";
+        parts.forEach(([s, v], k) => {
+          const y1 = y(acc + v), y0 = y(acc), h = Math.max(0, y0 - y1 - (k < parts.length - 1 ? 2 : 0)), fill = R.series.indexOf(s) < 6 && s !== "อื่น ๆ" ? RPT_COLORS[R.top.indexOf(s)] : RPT_OTHER, x = cx - bw / 2;
+          const isTop = k === parts.length - 1, r = Math.min(4, h / 2);
+          segs += isTop && h > 0
+            ? `<path fill="${fill}" d="M${x} ${y1 + h}V${y1 + r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 + r}V${y1 + h}Z"/>`
+            : `<rect fill="${fill}" x="${x}" y="${y0 - h}" width="${bw}" height="${h}"/>`;
+          acc += v;
+        });
+        const total = R.monthTotals[i];
+        g += `<g class="col${rpt.month === m ? " sel" : ""}" data-m="${m}" tabindex="0" role="button" aria-label="${monthLabel(m)} ${fmtN(total)} ชิ้น"><rect class="band" x="${ml + band * i}" y="${mt - 6}" width="${band}" height="${ph + 6}" rx="8"/>${segs}${total > 0 && band >= 30 ? `<text class="tot" x="${cx}" y="${y(total) - 6}">${fmtN(total)}</text>` : ""}<rect x="${ml + band * i}" y="${mt - 6}" width="${band}" height="${ph + mb + 6}" fill="transparent"/></g>`;
+        if (i % every === 0) g += `<text class="ax" x="${cx}" y="${H - 12}" text-anchor="middle">${monthLabel(m)}</text>`;
+      });
+      wrap.innerHTML = svgEl(W, H, `<g class="ax">${g}</g>`.replace('<g class="ax">', "<g>"));
+      wrap.querySelectorAll(".col").forEach((el) => {
+        const m = el.dataset.m, tipHtml = () => {
+          const rows = R.series.filter((s) => (R.byMonth[m][s] || 0) > 0).map((s) => `<div class="r"><span>${swatch(s === "อื่น ๆ" ? RPT_OTHER : RPT_COLORS[R.top.indexOf(s)])}<em>${esc(s)}</em></span><b style="display:inline;margin:0">${fmtN(R.byMonth[m][s])}</b></div>`).join("");
+          return `<b>${monthLabel(m)} · ${fmtN(R.monthTotals[R.months.indexOf(m)])} ชิ้น</b>${rows || '<span class="dim">ไม่มีรายการ</span>'}`;
+        };
+        const show = (e) => { const bb = el.getBoundingClientRect(), wb = wrap.getBoundingClientRect(); rptTip(wrap, tipHtml(), bb.left - wb.left + bb.width / 2, Math.max(8, (e && e.clientY ? e.clientY - wb.top : bb.top - wb.top + 40))); };
+        el.addEventListener("pointermove", show); el.addEventListener("focus", show); el.addEventListener("pointerleave", () => rptTipHide(wrap)); el.addEventListener("blur", () => rptTipHide(wrap));
+        el.addEventListener("click", () => { rpt.month = m; rptRenderDetail(R); wrap.querySelectorAll(".col").forEach((c) => c.classList.toggle("sel", c.dataset.m === m)); });
+        el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.dispatchEvent(new Event("click")); } });
+      });
+    }
+
+    function rptRenderDetail(R) {
+      const el = $("rptDetail");
+      let m = rpt.month;
+      if (!m || !R.months.includes(m)) { const last = [...R.months].reverse().find((x, i) => R.monthTotals[R.months.length - 1 - i] > 0); m = last || null; rpt.month = m; }
+      if (!m) { el.innerHTML = '<span class="dim">ยังไม่มีของหมดอายุในช่วงที่เลือก</span>'; return; }
+      const i = R.months.indexOf(m);
+      el.innerHTML = `<h3>${monthLabel(m)} · รวม ${fmtN(R.monthTotals[i])} ชิ้น</h3>` +
+        R.series.filter((s) => (R.byMonth[m][s] || 0) > 0).sort((a, b) => R.byMonth[m][b] - R.byMonth[m][a]).map((s) => `<div class="r">${swatch(s === "อื่น ๆ" ? RPT_OTHER : RPT_COLORS[R.top.indexOf(s)])}<span>${esc(s)}</span><span class="n">${fmtN(R.byMonth[m][s])} ชิ้น</span></div>`).join("");
+      document.querySelectorAll("#rptChart1 .col").forEach((c) => c.classList.toggle("sel", c.dataset.m === m));
+    }
+
+    function rptChart2(R) {
+      const wrap = $("rptChart2"); wrap.innerHTML = "";
+      const dates = [...new Set(R.snaps.map((s) => s.check))].sort();
+      if (!dates.length) { wrap.innerHTML = '<div class="empty"><p>ยังไม่มีรอบเช็ค</p></div>'; return; }
+      const whs = ["W3", "EW3"].filter((w) => R.snaps.some((s) => s.wh === w));
+      const colorW = { W3: "var(--s7)", EW3: "var(--s8)" }, nameW = { W3: "คลัง W3", EW3: "คลัง EW3 (ของเสีย)" };
+      $("rptLegend2").innerHTML = whs.map((w) => `<span><i style="--c:${colorW[w]}"></i><em>${nameW[w]}</em></span>`).join("");
+      const W = Math.max(280, wrap.clientWidth || 640), H = 260, ml = 44, mr = 64, mt = 20, mb = 34, pw = W - ml - mr, ph = H - mt - mb;
+      const maxV = Math.max(...R.snaps.map((s) => s.expPcs), 0), sc = niceScale(maxV), y = (v) => mt + ph - (v / sc.max) * ph;
+      const x = (i) => (dates.length === 1 ? ml + pw / 2 : ml + (pw * i) / (dates.length - 1));
+      const val = (w, d) => { const s = R.snaps.filter((q) => q.wh === w && q.check === d).pop(); return s ? s.expPcs : null; };
+      let g = "";
+      for (let v = 0; v <= sc.max; v += sc.step) g += `<line class="${v === 0 ? "bl" : "gl"}" x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ml - 8}" y="${y(v) + 4}" text-anchor="end">${fmtN(v)}</text>`;
+      const dl = (d) => { const [yy, mm, dd] = d.split("-").map(Number); return `${dd} ${TH_MONTHS[mm - 1]} ${String((yy + 543) % 100).padStart(2, "0")}`; };
+      const every = Math.ceil(dates.length / Math.max(1, Math.floor(pw / 70)));
+      dates.forEach((d, i) => { if (i % every === 0 || i === dates.length - 1) g += `<text class="ax" x="${x(i)}" y="${H - 12}" text-anchor="middle">${dl(d)}</text>`; });
+      whs.forEach((w) => {
+        const pts = dates.map((d, i) => [i, val(w, d)]).filter((p) => p[1] !== null);
+        if (pts.length > 1) g += `<path class="ln" stroke="${colorW[w]}" d="${pts.map((p, k) => `${k ? "L" : "M"}${x(p[0])} ${y(p[1])}`).join("")}"/>`;
+        pts.forEach((p) => { g += `<circle class="dotr" cx="${x(p[0])}" cy="${y(p[1])}" r="4.5" fill="${colorW[w]}"/>`; });
+        const last = pts[pts.length - 1]; if (last) g += `<text class="endl" x="${x(last[0]) + 9}" y="${y(last[1]) + 4}">${fmtN(last[1])}</text>`;
+      });
+      // พื้นที่โฮเวอร์ต่อรอบ
+      const bwid = dates.length === 1 ? pw : pw / (dates.length - 1);
+      dates.forEach((d, i) => { g += `<rect class="hz" data-d="${d}" x="${x(i) - bwid / 2}" y="${mt - 6}" width="${bwid}" height="${ph + mb + 6}" fill="transparent" tabindex="0" aria-label="${dl(d)}"/>`; });
+      wrap.innerHTML = svgEl(W, H, g.replace(/class="ax"/g, 'class="ax"'));
+      wrap.querySelectorAll(".hz").forEach((el) => {
+        const d = el.dataset.d, i = dates.indexOf(d);
+        const show = () => rptTip(wrap, `<b>${dl(d)}</b>` + whs.map((w) => val(w, d) === null ? "" : `<div class="r"><span>${swatch(colorW[w])}<em>${nameW[w]}</em></span><b style="display:inline;margin:0">${fmtN(val(w, d))} ชิ้น</b></div>`).join(""), x(i), mt + 40);
+        el.addEventListener("pointerenter", show); el.addEventListener("pointermove", show); el.addEventListener("focus", show); el.addEventListener("pointerleave", () => rptTipHide(wrap)); el.addEventListener("blur", () => rptTipHide(wrap));
+      });
+    }
+
+    function rptRenderTables(R) {
+      const cols = R.series;
+      $("rptTable1").innerHTML = `<thead><tr><th>เดือน</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}<th>รวม</th></tr></thead><tbody>` +
+        R.months.map((m, i) => `<tr><td>${monthLabel(m)}</td>${cols.map((c) => `<td>${fmtN(R.byMonth[m][c] || 0)}</td>`).join("")}<td><b>${fmtN(R.monthTotals[i])}</b></td></tr>`).join("") + "</tbody>";
+      $("rptTable2").innerHTML = '<thead><tr><th>วันที่เช็ค</th><th>คลัง</th><th>ไฟล์</th><th>Lot</th><th>รวม (ชิ้น)</th><th>หมดอายุ (ชิ้น)</th></tr></thead><tbody>' +
+        R.snaps.slice().reverse().map((s) => `<tr><td>${formatThaiDate(parseAnyDate(s.check))}</td><td>${s.wh}</td><td>${esc(s.file || "—")}</td><td>${fmtN(s.lots)}</td><td>${fmtN(s.pcs)}</td><td><b>${fmtN(s.expPcs)}</b></td></tr>`).join("") + "</tbody>";
+      const totalV = R.vendors.reduce((a, v) => a + v.pcs, 0), maxV = Math.max(...R.vendors.map((v) => v.pcs), 1);
+      $("rptVendorTable").innerHTML = '<thead><tr><th>Vendor</th><th>ชิ้น</th><th>Lot</th><th>สัดส่วน</th><th class="bar-cell"></th><th>มูลค่า (บาท)</th></tr></thead><tbody>' +
+        (R.vendors.length ? R.vendors.map((v) => { const c = R.top.includes(v.vendor) ? RPT_COLORS[R.top.indexOf(v.vendor)] : RPT_OTHER; return `<tr><td><i style="--c:${c}"></i>${esc(v.vendor)}</td><td>${fmtN(v.pcs)}</td><td>${fmtN(v.lots)}</td><td>${totalV ? Math.round((v.pcs / totalV) * 100) : 0}%</td><td class="bar-cell"><span class="mini" style="--c:${c};width:${Math.max(2, (v.pcs / maxV) * 100)}%"></span></td><td class="dash">—</td></tr>`; }).join("") : '<tr><td colspan="6" class="dash">ไม่มีข้อมูลในช่วงที่เลือก</td></tr>') + "</tbody>";
+    }
+
+    function rptRender() {
+      if (!$("rptBody")) return;
+      const ro = !!window.__cloudReadOnly, hasHist = rpt.hist.snaps.length > 0;
+      const loaded = state.rows.some((r) => !r.isUnchecked) || ew.rows.some((r) => !r.isUnchecked);
+      $("rptSeed").hidden = ro || hasHist && !loaded || !loaded;
+      $("rptClear").hidden = ro || !hasHist;
+      $("rptEmpty").hidden = hasHist;
+      $("rptBody").hidden = !hasHist;
+      $("rptEmptyHint").textContent = ro ? "ข้อมูลนี้จะปรากฏเมื่อเจ้าของนำเข้าไฟล์" : loaded ? "ตอนนี้มีข้อมูลที่โหลดอยู่ในแอป กดปุ่ม “บันทึกข้อมูลที่โหลดอยู่เป็นรอบเช็ค” เพื่อเริ่มเก็บประวัติจากข้อมูลชุดนี้" : "";
+      const n = Object.keys(rpt.hist.ledger).length;
+      const on = $("orderDataNote"); if (on) on.textContent = hasHist ? `ข้อมูลจากหน้าสรุปรายงานที่พร้อมใช้: ${rpt.hist.snaps.length} รอบเช็ค · ${n.toLocaleString()} Lot` : "ยังไม่มีข้อมูลจากหน้าสรุปรายงาน (นำเข้าไฟล์เช็คเพื่อเริ่มเก็บประวัติ)";
+      if (!hasHist) return;
+      const R = rptCompute();
+      const last = rpt.hist.snaps[rpt.hist.snaps.length - 1];
+      $("rptMeta").innerHTML = `<span>อัปเดตจากรอบเช็คล่าสุด <b>${formatThaiDate(parseAnyDate(last.check))}</b> (${last.wh})</span>`;
+      $("rptK1").textContent = fmtN(R.kpi.expiredPcs); $("rptK1s").textContent = `${fmtN(R.kpi.expiredLots)} Lot · ${fmtN(R.kpi.expiredSkus)} SKU`;
+      $("rptK2").textContent = fmtN(R.kpi.monthPcs); $("rptK2s").textContent = `หมดอายุตั้งแต่ต้นเดือนถึงวันนี้`;
+      $("rptK3").textContent = fmtN(R.kpi.soonPcs); $("rptK3s").textContent = `${fmtN(R.kpi.soonLots)} Lot · ภายใน ${rpt.soon} วัน`; $("rptK3l").textContent = `ใกล้หมดอายุ ≤ ${rpt.soon} วัน (ชิ้น)`; $("rptSoon").value = String(rpt.soon);
+      $("rptK4").textContent = fmtN(rpt.hist.snaps.length); $("rptK4s").textContent = `ล่าสุด ${formatThaiDate(parseAnyDate(last.check))}`;
+      $("rptT1s").textContent = R.outside > 0 ? `ยังมีอีก ${fmtN(R.outside)} ชิ้น ที่อยู่นอกช่วง 12 เดือนที่แสดง` : "ชิ้น ตามเดือนของวันหมดอายุ";
+      $("rptLegend").innerHTML = R.series.map((s) => `<span title="${esc(s)}"><i style="--c:${s === "อื่น ๆ" ? RPT_OTHER : RPT_COLORS[R.top.indexOf(s)]}"></i><em>${esc(s)}</em></span>`).join("");
+      rptChart1(R); rptRenderDetail(R); rptChart2(R); rptRenderTables(R);
+    }
+
+    function wireReport() {
+      $("rptWh").addEventListener("change", (e) => { rpt.wh = e.target.value; rptRender(); });
+      $("rptScope").addEventListener("change", (e) => { rpt.scope = e.target.value; rpt.month = null; rptRender(); });
+      $("rptSoon").addEventListener("change", (e) => { rpt.soon = parseInt(e.target.value, 10) || 75; store.set("sx.rptSoon", rpt.soon); rptRender(); });
+      $("rptSeed").addEventListener("click", () => {
+        if (window.__cloudReadOnly) return;
+        const a = rptRecord("W3"), b = rptRecord("EW3");
+        showToast(a || b ? `บันทึกรอบเช็คแล้ว${a ? " · W3" : ""}${b ? " · EW3" : ""}` : "ไม่มีข้อมูลที่เช็คแล้วให้บันทึก");
+        rptRender();
+      });
+      $("rptClear").addEventListener("click", () => {
+        if (window.__cloudReadOnly) return;
+        if (!window.confirm("ล้างประวัติรอบเช็คทั้งหมดของหน้าสรุปรายงาน? (ข้อมูลคลัง W3/EW3 ที่โหลดอยู่จะไม่ถูกลบ)")) return;
+        rpt.hist = emptyHist(); store.remove("sx.data.history"); rpt.month = null; rptRender(); showToast("ล้างประวัติรายงานแล้ว");
+      });
+      let t = 0; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (activePage === "report") rptRender(); }, 150); });
+    }
+
     /* ---------- เมนูหลัก (หน้า) ---------- */
     let activePage = "stock";
     const PAGES = { stock: "pageStock", report: "pageReport", order: "pageOrder" };
@@ -2130,6 +2494,7 @@
         if (b.dataset.page === activePage) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
       });
       closeMenus();
+      if (activePage === "report") rptRender();
       if (activePage === "stock") { setTab(activeTab, { noScroll: true }); }
       else {
         document.title = PAGE_TITLES[activePage] + " · เช็คสต็อก";
@@ -2141,12 +2506,19 @@
     function wireEw() {
       document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
       document.querySelectorAll(".sn-item").forEach((b) => b.addEventListener("click", () => setPage(b.dataset.page)));
+      wireReport(); rptRender();
+      window.addEventListener("hashchange", () => {   // พิมพ์/กดลิงก์ #report #order #ew3 แล้วไปหน้านั้นให้
+        const h = location.hash;
+        if (h === "#report" || h === "#order") { if (activePage !== h.slice(1)) setPage(h.slice(1)); }
+        else if (activePage !== "stock" || (h === "#ew3") !== (activeTab === "ew3")) { activePage !== "stock" && setPage("stock", { noScroll: true }); setTab(h === "#ew3" ? "ew3" : "w3"); }
+      });
       $("inputEw3").addEventListener("change", (e) => { importFiles(e.target.files, "ew3"); e.target.value = ""; });
       $("inputEw3Unchecked").addEventListener("change", (e) => { importFiles(e.target.files, "ew3u"); e.target.value = ""; });
 
       document.querySelectorAll("[data-ew-filter]").forEach((el) => {
         el.addEventListener("click", () => { ewSetFilter(el.dataset.ewFilter); if (el.dataset.ewFilter !== "all") ewScrollToTable(); });
       });
+      $("ewTopMore").addEventListener("click", () => { ew.topAll = !ew.topAll; ewRenderTop(); });
       $("ewTopList").addEventListener("click", (e) => {
         const b = e.target.closest("[data-ew-top]");
         if (!b) return;

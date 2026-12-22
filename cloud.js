@@ -2,7 +2,7 @@
  * - ทุกคนดูได้ (ไม่ต้องล็อกอิน) / แก้ได้เฉพาะ ownerEmail
  * - ถ้า firebase-config.js เป็น null ไฟล์นี้ไม่ทำอะไรเลย */
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
-const KEYS = ["sx.data.checked", "sx.data.unchecked", "sx.data.checkedName", "sx.data.uncheckedName", "sx.data.ew3", "sx.data.ew3Name", "sx.data.ew3Unchecked", "sx.data.ew3UncheckedName"];
+const KEYS = ["sx.data.checked", "sx.data.unchecked", "sx.data.checkedName", "sx.data.uncheckedName", "sx.data.ew3", "sx.data.ew3Name", "sx.data.ew3Unchecked", "sx.data.ew3UncheckedName", "sx.data.history"];
 const MAX_CHARS = 900000; // เอกสาร Firestore จำกัด ~1 MiB
 const docId = (k) => k.replace(/\./g, "_");
 const keyOf = (id) => KEYS.find((k) => docId(k) === id);
@@ -39,6 +39,7 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
     window.__cloudReadOnly = !isOwner;
     $("btnImport").style.display = isOwner ? "" : "none";
     $("btnClearAll").style.display = isOwner ? "" : "none";
+    try { rptRender(); } catch (e) { /* ignore */ }
     pill.className = isOwner ? "own" : (online ? "" : "off");
     pill.textContent = isOwner ? "☁ ออนไลน์ · โหมดเจ้าของ" : (online ? "☁ ออนไลน์ · ดูอย่างเดียว" + (lastUpdated ? " · อัปเดต " + fmt(lastUpdated) : "") : "☁ ออฟไลน์ · แสดงข้อมูลล่าสุดในเครื่อง");
     $("cloudInfo").textContent = isOwner ? `เข้าสู่ระบบเป็น ${user.email} · นำเข้าไฟล์แล้วทุกคนจะเห็นข้อมูลเดียวกัน` : "ทุกคนเห็นข้อมูลชุดเดียวกัน เฉพาะเจ้าของเท่านั้นที่นำเข้าหรือล้างข้อมูลได้";
@@ -67,8 +68,9 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
     state.checkedFileName = v["sx.data.checkedName"] || ""; state.uncheckedFileName = v["sx.data.uncheckedName"] || "";
     ew.raw = v["sx.data.ew3"]; ew.meta = ew.raw?.meta || {}; ew.fileName = v["sx.data.ew3Name"] || "";
     ew.uncheckedRaw = v["sx.data.ew3Unchecked"]; ew.uncheckedMeta = ew.uncheckedRaw?.meta || {}; ew.uncheckedFileName = v["sx.data.ew3UncheckedName"] || "";
+    rpt.hist = v["sx.data.history"] || emptyHist();
     state.page = 1; ew.page = 1;
-    renderAll(); ewRenderAll();
+    renderAll(); ewRenderAll(); rptRender();
   }
 
   /* ---------- push app -> cloud (owner only) ---------- */
