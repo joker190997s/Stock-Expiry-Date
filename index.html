@@ -342,6 +342,48 @@
     @media (max-width: 600px) { .topbar { position: relative; z-index: 30; padding: 10px 12px 0; } .topbar-inner { border-radius: 22px; } }
     /* มือถือ: ปุ่มอยู่ชิดขวา และเมนูแบบดึงลงไม่ล้นจอ */
     @media (max-width: 600px) { .actions { justify-content: flex-end; } .menu { max-width: calc(100vw - 48px); } }
+    /* ===== เมนูหลักด้านซ้าย ===== */
+    .sidenav {
+      position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; width: 220px; padding: 16px 12px; display: flex; flex-direction: column; gap: 6px;
+      background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border-right: 1px solid var(--rim); box-shadow: var(--shadow), var(--hl);
+    }
+    .sn-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; }
+    .sn-brand img { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+    .sn-name { font-weight: 700; font-size: 16px; line-height: 1.15; color: var(--ink); }
+    .sn-name small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+    .sn-item {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 16px; cursor: pointer;
+      background: transparent; color: var(--ink); font: 600 15px/1 inherit; font-family: inherit; text-align: left; transition: background .15s, color .15s;
+    }
+    .sn-item:hover { background: rgba(14, 107, 104, .10); }
+    .sn-item[aria-current="page"] {
+      color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%), linear-gradient(135deg, #14a39c, #0b6f78);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px -8px rgba(11, 111, 120, .6);
+    }
+    #appMain { min-height: 100vh; }
+    @media (min-width: 900px) { #appMain { margin-left: 220px; } }
+    @media (max-width: 899px) {
+      .sidenav { top: auto; width: auto; right: 0; flex-direction: row; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--rim); }
+      .sn-brand { display: none; }
+      .sn-item { flex: 1; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 6px 4px; font-size: 12px; text-align: center; }
+      #appMain { padding-bottom: 84px; }
+      .toast { bottom: 96px; }
+    }
+    /* หน้าที่กำลังพัฒนา */
+    .soon { position: relative; max-width: 720px; padding: 22px 22px 20px; border-radius: 26px; background: var(--sheen), var(--glass);
+      -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--rim); box-shadow: var(--shadow), var(--hl); }
+    .soon h2 { margin: 10px 0 8px; font-size: 18px; }
+    .soon-tag { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(233, 150, 40, .18); color: #8a5a00; }
+    .soon ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .soon li { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.6); }
+    .soon li b { font-weight: 600; }
+    .soon li span { font-size: 13.5px; color: var(--muted); }
+    .soon-note { margin: 14px 2px 0; font-size: 13px; color: var(--muted); }
+    :root[data-theme="dark"] .soon li { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .soon li { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); } }
+    @media (prefers-reduced-motion: reduce) { .sn-item { transition: none; } }
+
     h1 { letter-spacing: -0.015em; }
     .tag { background: var(--slow-tint); border: 1px solid var(--rim); box-shadow: var(--hl); }
 
@@ -530,6 +572,28 @@
 
 </head>
 <body>
+  <!-- ===================== เมนูหลักด้านซ้าย (มือถือ = แถบล่าง) ===================== -->
+  <nav id="sideNav" class="sidenav" aria-label="เมนูหลัก">
+    <div class="sn-brand">
+      <img src="./icons/icon-192.png" alt="" width="40" height="40" />
+      <span class="sn-name">เช็คสต็อก<small>วันหมดอายุ</small></span>
+    </div>
+    <button type="button" class="sn-item" data-page="stock" aria-current="page">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6M9 13l2 2 4-4.5"/></svg>
+      <span>เช็คสต๊อก</span>
+    </button>
+    <button type="button" class="sn-item" data-page="report">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="13" width="3" height="4" rx="1"/></svg>
+      <span>สรุปรายงาน</span>
+    </button>
+    <button type="button" class="sn-item" data-page="order">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h2.2l1.6 9.2a1.5 1.5 0 0 0 1.5 1.3h7.9a1.5 1.5 0 0 0 1.5-1.1L19 8H6"/><circle cx="9.5" cy="19" r="1.2"/><circle cx="16.5" cy="19" r="1.2"/></svg>
+      <span>แนะนำสั่งซื้อ</span>
+    </button>
+  </nav>
+
+  <div id="appMain">
+  <div id="pageStock">
   <header class="topbar">
     <div class="topbar-inner">
       <div>
@@ -776,6 +840,37 @@
       </section>
     </div><!-- /viewEw3 -->
   </main>
+  </div><!-- /pageStock -->
+
+  <div id="pageReport" hidden>
+    <header class="topbar"><div class="topbar-inner"><div>
+      <h1>สรุปรายงาน</h1>
+      <div class="meta"><span>ภาพรวมและแนวโน้มของทุกคลัง</span></div>
+    </div></div></header>
+    <main class="wrap">
+      <section class="soon" aria-label="ฟีเจอร์ที่วางแผนไว้">
+        <span class="soon-tag">กำลังพัฒนา</span>
+        <h2>สิ่งที่จะอยู่ในหน้านี้</h2>
+        <ul><li><b>เทียบรอบเช็คกับรอบก่อน</b><span>สต็อกขาด/เกินมากขึ้นหรือน้อยลง สินค้าไหนขาดซ้ำทุกรอบ</span></li><li><b>กราฟแนวโน้ม</b><span>ของหมดอายุกี่ชิ้นต่อเดือน แยกตาม Vendor</span></li><li><b>มูลค่าความเสียหาย</b><span>คิดเป็นเงินเมื่อใส่ต้นทุนต่อชิ้น</span></li><li><b>รายงานพร้อมส่ง</b><span>สร้าง PDF หรือภาพหน้าเดียวไว้ส่งเข้ากลุ่มไลน์</span></li></ul>
+        <p class="soon-note">ตอนนี้ยังเป็นเมนูเปล่า ๆ ก่อน แล้วค่อยเติมทีละส่วนตามลำดับที่ต้องการ</p>
+      </section>
+    </main>
+  </div>
+  <div id="pageOrder" hidden>
+    <header class="topbar"><div class="topbar-inner"><div>
+      <h1>แนะนำสั่งซื้อ</h1>
+      <div class="meta"><span>คาดการณ์ล่วงหน้าเพื่อลดของหมดอายุ</span></div>
+    </div></div></header>
+    <main class="wrap">
+      <section class="soon" aria-label="ฟีเจอร์ที่วางแผนไว้">
+        <span class="soon-tag">กำลังพัฒนา</span>
+        <h2>สิ่งที่จะอยู่ในหน้านี้</h2>
+        <ul><li><b>ความเสี่ยงขายไม่ทัน</b><span>ดูอัตราการขายแล้วเตือนว่ารายการไหนควรจัดโปรตอนนี้</span></li><li><b>ปริมาณที่ควรสั่ง</b><span>ลดการสั่งสินค้าที่ขายช้าและมักเหลือจนหมดอายุ</span></li><li><b>ลำดับความสำคัญ</b><span>เรียงรายการที่ต้องตัดสินใจก่อนจากอายุคงเหลือและยอดขาย</span></li></ul>
+        <p class="soon-note">หน้านี้ต้องมีข้อมูลยอดขาย (เช่น ไฟล์ Excel ยอดขายรายเดือน) เพิ่มเติม จึงจะคำนวณได้ ตอนนี้ยังเป็นเมนูเปล่า ๆ ก่อน</p>
+      </section>
+    </main>
+  </div>
+  </div><!-- /appMain -->
 
   <dialog id="importDialog" aria-labelledby="importTitle">
     <div class="dlg">
@@ -1416,6 +1511,7 @@
         }
       }
       if (gotEw) { ew.page = 1; ewRenderAll(); }
+      if (ok.length && activePage !== "stock") setPage("stock", { noScroll: true });
       if (gotEw && !gotW3) setTab("ew3");        // ไปแท็บที่เพิ่งนำเข้าให้เห็นผลทันที
       else if (gotW3 && !gotEw) setTab("w3");
       if (ok.length) { state.page = 1; renderAll(); }
@@ -2019,12 +2115,32 @@
       closeMenus();
       renderMeta(); ewRenderMeta();
       store.set("sx.tab", activeTab);
-      try { history.replaceState(null, "", isEw ? "#ew3" : location.pathname + location.search); } catch (e) { /* ignore */ }
+      if (activePage === "stock") { try { history.replaceState(null, "", isEw ? "#ew3" : location.pathname + location.search); } catch (e) { /* ignore */ } }
+      if (!(opts && opts.noScroll)) window.scrollTo({ top: 0 });
+    }
+
+    /* ---------- เมนูหลัก (หน้า) ---------- */
+    let activePage = "stock";
+    const PAGES = { stock: "pageStock", report: "pageReport", order: "pageOrder" };
+    const PAGE_TITLES = { report: "สรุปรายงาน", order: "แนะนำสั่งซื้อ" };
+    function setPage(name, opts) {
+      activePage = PAGES[name] ? name : "stock";
+      Object.entries(PAGES).forEach(([k, id]) => { $(id).hidden = k !== activePage; });
+      document.querySelectorAll(".sn-item").forEach((b) => {
+        if (b.dataset.page === activePage) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+      });
+      closeMenus();
+      if (activePage === "stock") { setTab(activeTab, { noScroll: true }); }
+      else {
+        document.title = PAGE_TITLES[activePage] + " · เช็คสต็อก";
+        try { history.replaceState(null, "", "#" + activePage); } catch (e) { /* ignore */ }
+      }
       if (!(opts && opts.noScroll)) window.scrollTo({ top: 0 });
     }
 
     function wireEw() {
       document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+      document.querySelectorAll(".sn-item").forEach((b) => b.addEventListener("click", () => setPage(b.dataset.page)));
       $("inputEw3").addEventListener("change", (e) => { importFiles(e.target.files, "ew3"); e.target.value = ""; });
       $("inputEw3Unchecked").addEventListener("change", (e) => { importFiles(e.target.files, "ew3u"); e.target.value = ""; });
 
@@ -2254,7 +2370,9 @@
       wireEw();
       ewRenderAll();
       if (window.matchMedia("(min-width: 900px)").matches) $("ewTopPanel").open = true;
-      setTab(location.hash === "#ew3" ? "ew3" : store.get("sx.tab", "w3"), { noScroll: true });
+      const h0 = location.hash;
+      setTab(h0 === "#ew3" ? "ew3" : store.get("sx.tab", "w3"), { noScroll: true });
+      if (h0 === "#report" || h0 === "#order") setPage(h0.slice(1), { noScroll: true });
     });
 
     /* แชร์ลิงก์แอป: ส่งเป็นข้อความลิงก์ล้วน ๆ (ไม่แนบไฟล์) ให้ LINE ฯลฯ รับได้ */
