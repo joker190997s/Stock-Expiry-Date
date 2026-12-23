@@ -164,6 +164,11 @@
     .t-first { position: sticky; left: 0; z-index: 1; min-width: 250px; max-width: 360px; }
     th.t-first { z-index: 3; }
     .nowrap { white-space: nowrap; }
+    .sync-line { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+    .sync-line b { font-weight: 600; }
+    .sync-line.err { color: var(--expired-ink, #b42318); }
+    #btnSync.busy #syncIcon { display: inline-block; animation: syncspin 1s linear infinite; }
+    @keyframes syncspin { to { transform: rotate(360deg); } }
     .more-row { display: flex; justify-content: center; padding: 0 12px 14px; }
     .vcell { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
     .c-center { text-align: center; }
@@ -657,9 +662,10 @@
       <div>
         <h1 id="pageTitle">สรุปการเช็คสต็อก & วันหมดอายุ</h1>
         <div id="metaLine" class="meta"></div>
+        <div id="syncLine" class="sync-line" role="status" aria-live="polite"></div>
       </div>
       <div class="actions">
-        <button id="btnImport" type="button" class="btn btn-primary">นำเข้าไฟล์</button>
+        <button id="btnSync" type="button" class="btn btn-primary"><span id="syncIcon" aria-hidden="true">⟳</span> อัปเดตจากชีท</button>
 
         <div class="menu-wrap">
           <button type="button" class="btn" data-menu="exportMenu" aria-haspopup="true" aria-expanded="false">ส่งออก <span class="chev"></span></button>
@@ -679,8 +685,7 @@
               <hr />
             </div>
             <button id="btnShareLink" type="button">แชร์ลิงก์แอป</button>
-            <hr />
-            <button id="btnClearAll" type="button" class="danger">ล้างข้อมูลทั้งหมด</button>
+            <button id="btnOpenSheet" type="button">เปิด Google Sheets ต้นทาง</button>
           </div>
         </div>
       </div>
@@ -749,7 +754,7 @@
         <div class="selects">
           <select id="filterSelect" class="sel" aria-label="กรองตามสถานะ"></select>
           <select id="sortSelect" class="sel" aria-label="เรียงลำดับ">
-            <option value="original">เรียง: ตามไฟล์</option>
+            <option value="original">เรียง: ตามชีท</option>
             <option value="days_asc">เรียง: ใกล้หมดอายุก่อน</option>
             <option value="days_desc">เรียง: หมดอายุนานก่อน</option>
             <option value="unchecked_first">เรียง: ยังไม่เช็คก่อน</option>
@@ -853,7 +858,7 @@
           <div class="selects">
             <select id="ewFilterSelect" class="sel" aria-label="กรองตามสถานะ"></select>
             <select id="ewSortSelect" class="sel" aria-label="เรียงลำดับ">
-              <option value="original">เรียง: ตามไฟล์</option>
+              <option value="original">เรียง: ตามชีท</option>
               <option value="over_desc">เรียง: หมดอายุนานก่อน</option>
               <option value="over_asc">เรียง: หมดอายุล่าสุดก่อน</option>
               <option value="pcs_desc">เรียง: จำนวนชิ้นมากสุด</option>
@@ -904,7 +909,7 @@
   <div id="pageReport" hidden>
     <header class="topbar"><div class="topbar-inner"><div>
       <h1>สรุปรายงาน</h1>
-      <div class="meta" id="rptMeta"><span>แนวโน้มของหมดอายุจากไฟล์เช็คที่นำเข้าแต่ละครั้ง</span></div>
+      <div class="meta" id="rptMeta"><span>แนวโน้มของหมดอายุจากข้อมูลเช็คสต๊อกแต่ละรอบ (ดึงจาก Google Sheets)</span></div>
     </div></div></header>
     <main class="wrap rpt">
       <div class="rpt-bar">
@@ -921,7 +926,7 @@
 
       <section class="rpt-empty panel" id="rptEmpty" hidden>
         <h2>ยังไม่มีประวัติสำหรับสรุปรายงาน</h2>
-        <p>นำเข้าไฟล์เช็คสต๊อก W3 หรือไฟล์ EW3 (ที่เช็คแล้ว) ระบบจะบันทึกแต่ละรอบให้เองโดยอัตโนมัติ ไฟล์ที่ยังไม่เช็คจะไม่ถูกบันทึกเพราะยังไม่มีจำนวนชิ้น</p>
+        <p>ระบบดึงข้อมูลจากชีท W3 และ EW3 แล้วบันทึกแต่ละรอบเช็คให้เองโดยอัตโนมัติ แถวที่ยังไม่เช็คจะไม่ถูกบันทึกเพราะยังไม่มีจำนวนชิ้น</p>
         <p id="rptEmptyHint" class="t-sub"></p>
       </section>
 
@@ -973,7 +978,7 @@
         </div>
       </section>
 
-      <p class="rpt-note">วิธีคำนวณ: เก็บทุก Lot จากไฟล์เช็คที่นำเข้า (ใช้จำนวนชิ้นของแต่ละ Lot) แล้วจัดเข้าเดือนตามวันหมดอายุ ถ้า Lot เดิมปรากฏในหลายรอบหรือย้ายจาก W3 ไป EW3 จะนับครั้งเดียวด้วยข้อมูลรอบล่าสุด ข้อมูลชุดนี้จะถูกใช้ในหน้า “แนะนำสั่งซื้อ”</p>
+      <p class="rpt-note">วิธีคำนวณ: เก็บทุก Lot จากชีทเช็คสต๊อกทุกครั้งที่ชีทอัปเดตรอบเช็คใหม่ (ใช้จำนวนชิ้นของแต่ละ Lot) แล้วจัดเข้าเดือนตามวันหมดอายุ ถ้า Lot เดิมปรากฏในหลายรอบหรือย้ายจาก W3 ไป EW3 จะนับครั้งเดียวด้วยข้อมูลรอบล่าสุด ข้อมูลชุดนี้จะถูกใช้ในหน้า “แนะนำสั่งซื้อ”</p>
     </main>
   </div>
   <div id="pageOrder" hidden>
@@ -993,45 +998,6 @@
   </div>
   </div><!-- /appMain -->
 
-  <dialog id="importDialog" aria-labelledby="importTitle">
-    <div class="dlg">
-      <div class="dlg-head">
-        <h2 id="importTitle">นำเข้าไฟล์ Excel</h2>
-        <button id="btnCloseDialog" type="button" class="btn btn-icon" aria-label="ปิด">×</button>
-      </div>
-      <p class="hint">ลากไฟล์ .xlsx มาวางที่หน้านี้ได้หลายไฟล์พร้อมกัน ระบบจะแยกไฟล์เช็คแล้ว / ยังไม่เช็ค ของ W3 ให้เอง และไฟล์คลัง EW3 (ของเสีย) ทั้งเช็คแล้ว / ยังไม่เช็ค จะเข้าแท็บ EW3 อัตโนมัติ</p>
-
-      <div id="slotChecked" class="slot">
-        <span class="slot-title">ไฟล์เช็คแล้ว</span>
-        <span id="checkedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
-        <button type="button" class="btn" data-pick="inputChecked">เลือกไฟล์</button>
-        <input id="inputChecked" type="file" accept=".xlsx,.xls" hidden />
-      </div>
-      <div id="slotUnchecked" class="slot">
-        <span class="slot-title">ไฟล์ยังไม่เช็ค</span>
-        <span id="uncheckedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
-        <button type="button" class="btn" data-pick="inputUnchecked">เลือกไฟล์</button>
-        <input id="inputUnchecked" type="file" accept=".xlsx,.xls" hidden />
-      </div>
-
-      <div id="slotEw3" class="slot">
-        <span class="slot-title">ไฟล์ EW3 เช็คแล้ว (ของเสีย)</span>
-        <span id="ewFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
-        <button type="button" class="btn" data-pick="inputEw3">เลือกไฟล์</button>
-        <input id="inputEw3" type="file" accept=".xlsx,.xls" hidden />
-      </div>
-      <div id="slotEw3Unchecked" class="slot">
-        <span class="slot-title">ไฟล์ EW3 ยังไม่เช็ค (ของเสีย)</span>
-        <span id="ewUncheckedFileInfo" class="slot-name">ยังไม่มีไฟล์</span>
-        <button type="button" class="btn" data-pick="inputEw3Unchecked">เลือกไฟล์</button>
-        <input id="inputEw3Unchecked" type="file" accept=".xlsx,.xls" hidden />
-      </div>
-
-      <div class="dlg-foot"><button id="btnDoneDialog" type="button" class="btn btn-primary">เสร็จสิ้น</button></div>
-    </div>
-  </dialog>
-
-  <div id="dropOverlay" class="drop-overlay" aria-hidden="true">วางไฟล์ .xlsx เพื่อนำเข้า</div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script>
@@ -1297,7 +1263,7 @@
       const hasData = state.rows.length > 0 || state.checkedRaw || state.uncheckedRaw;
       const pick = (k) => safeStr(state.checkedMeta[k] || state.uncheckedMeta[k]);
       const parts = [];
-      if (hasData) parts.push('<span class="tag live">ข้อมูลจากไฟล์</span>');
+      if (hasData) parts.push('<span class="tag live">ข้อมูลจากชีท</span>');
       if (hasData) {
         [["คลัง", "คลัง"], ["วันที่", "ช่วงวันที่"], ["ผู้เช็ค", "ผู้เช็ค"]].forEach(([label, key]) => {
           // วันที่ ยึดจากคอลัมน์ "วันที่" ในไฟล์เช็คแล้ว (ถ้าไม่มีค่อยใช้ช่วงวันที่จากแผ่น "ตัวกรอง")
@@ -1305,17 +1271,10 @@
           if (v) parts.push(`<span>${label} <b>${esc(v)}</b></span>`);
         });
       } else {
-        parts.push("<span>ยังไม่มีข้อมูล กด “นำเข้าไฟล์” เพื่อเริ่มต้น</span>");
+        parts.push("<span>กำลังรอข้อมูลจากชีท W3</span>");
       }
       if (activeTab === "w3") $("metaLine").innerHTML = parts.join("");
 
-      const slot = (raw, name, infoId, slotId) => {
-        const n = raw && raw.rows ? raw.rows.length : 0;
-        $(infoId).textContent = name ? `${name} (${n} บรรทัด)` : n > 0 ? `${n} บรรทัด` : "ยังไม่มีไฟล์";
-        $(slotId).classList.toggle("has-file", n > 0);
-      };
-      slot(state.checkedRaw, state.checkedFileName, "checkedFileInfo", "slotChecked");
-      slot(state.uncheckedRaw, state.uncheckedFileName, "uncheckedFileInfo", "slotUnchecked");
     }
 
     function renderSummary() {
@@ -1498,7 +1457,7 @@
       empty.hidden = total > 0;
       if (total === 0) {
         empty.innerHTML = state.rows.length === 0
-          ? '<p>ยังไม่มีข้อมูล</p><button type="button" class="btn btn-primary" data-act="import">นำเข้าไฟล์</button>'
+          ? '<p>ยังไม่มีข้อมูลจากชีท W3</p><button type="button" class="btn btn-primary" data-act="sync">อัปเดตจากชีท</button>'
           : '<p>ไม่พบรายการที่ตรงกับตัวกรอง</p><button type="button" class="btn" data-act="reset">ล้างตัวกรอง</button>';
       }
 
@@ -1545,104 +1504,145 @@
       if (b) b.disabled = !(state.search.trim() || state.filter !== "all" || state.vendor !== "all" || state.sort !== "original");
     }
 
-    /* ---------- import ---------- */
-    function readWorkbook(file) {
-      return new Promise((resolve, reject) => {
-        if (typeof XLSX === "undefined") { reject(new Error("xlsx-missing")); return; }
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("read"));
-        reader.onload = (e) => {
-          try { resolve(XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: false })); }
-          catch (err) { reject(err); }
-        };
-        reader.readAsArrayBuffer(file);
-      });
+    /* =====================================================================
+       ดึงข้อมูลจาก Google Sheets (แทนการนำเข้าไฟล์)
+       แท็บ W3 → คลัง W3 · แท็บ EW3 → คลัง EW3 (ของเสีย)
+       ชีทต้องตั้งแชร์เป็น "ทุกคนที่มีลิงก์ → ผู้ดู" (หรือเผยแพร่ไปยังเว็บ)
+       ===================================================================== */
+    const SHEET = {
+      id: "1qeG6mQ1p2Ogu_oAfRFYhygwutSLCNoyNllU12GlgGQE",
+      tabs: { W3: { gid: "1974709274" }, EW3: { gid: "1514283427" } },
+      published: {},            // ถ้าใช้ "เผยแพร่ไปยังเว็บ" ใส่ลิงก์ CSV ต่อแท็บที่นี่ เช่น { W3: "https://docs.google.com/.../pub?gid=...&single=true&output=csv" }
+      refreshMs: 5 * 60 * 1000  // รีเฟรชอัตโนมัติทุก 5 นาที (ขณะเปิดหน้าอยู่)
+    };
+    const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${SHEET.id}/edit?gid=${SHEET.tabs.W3.gid}`;
+    const sheetLast = { W3: null, EW3: null };
+    const sheetInfo = { at: 0, error: "", busy: false };
+
+    function sheetCandidates(tab) {
+      const t = SHEET.tabs[tab], base = `https://docs.google.com/spreadsheets/d/${SHEET.id}`, out = [];
+      if (SHEET.published[tab]) out.push(SHEET.published[tab]);
+      out.push(`${base}/export?format=csv&gid=${t.gid}`);
+      out.push(`${base}/gviz/tq?tqx=out:csv&gid=${t.gid}`);
+      return out;
     }
 
-    function detectType(file, wb) {
-      const name = file.name.toLowerCase();
-      if (name.includes("ยังไม่เช็ค") || name.includes("unchecked")) return "unchecked";
-      if (name.includes("เช็คสต็อก") || name.includes("เช็คสต๊อก")) return "checked";
-      if (wb.SheetNames.includes("ยังไม่เช็ค") && !wb.SheetNames.includes("รายการสินค้า")) return "unchecked";
-      return "checked";
+    /* อ่านข้อความ CSV ของแท็บ: ลองทีละลิงก์ ใช้ลิงก์แรกที่ได้ข้อมูลหน้าตาถูกต้อง */
+    async function fetchSheetCsv(tab) {
+      let lastErr = null;
+      for (const u of sheetCandidates(tab)) {
+        try {
+          const res = await fetch(u, { cache: "no-store" });
+          if (!res.ok) { lastErr = new Error(res.status === 401 || res.status === 403 || res.status === 404 ? "not-shared" : "http-" + res.status); continue; }
+          const text = await res.text();
+          if (/^\s*</.test(text)) { lastErr = new Error("not-shared"); continue; }   // หน้า login ของ Google
+          if (!text.includes("สินค้า")) { lastErr = new Error("bad-format"); continue; }
+          return text;
+        } catch (e) { lastErr = lastErr && lastErr.message === "not-shared" ? lastErr : new Error("network"); }
+      }
+      throw lastErr || new Error("network");
     }
 
-    function ingest(wb, file, type) {
-      const other = (n) => wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0];
-      const sheetName = type === "checked"
-        ? (wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : other())
-        : (wb.SheetNames.includes("ยังไม่เช็ค") ? "ยังไม่เช็ค" : other());
-      const ws = wb.Sheets[sheetName];
-      if (!ws) throw new Error("no-sheet");
-      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+    function parseCsv(text) {
+      const t = String(text).replace(/^\uFEFF/, "");
+      const rows = []; let row = [], cell = "", q = false;
+      for (let i = 0; i < t.length; i++) {
+        const c = t[i];
+        if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+        else if (c === '"') q = true;
+        else if (c === ",") { row.push(cell); cell = ""; }
+        else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); cell = ""; rows.push(row); row = []; }
+        else cell += c;
+      }
+      if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+      return rows.map((r) => r.map((v) => (v === "" ? null : v)));
+    }
+
+    /* แปลง CSV ของแท็บ → raw {headers, rows} แล้วใส่เข้าคลังนั้น (ใช้ตัวแปลงเดิมของแอป) */
+    function ingestSheet(tab, text) {
+      const aoa = parseCsv(text);
       const headers = aoa[0] || [];
-      const rows = aoa.slice(1).filter((r) => r && r[0] !== null && r[0] !== undefined && String(r[0]).trim() !== "");
-
-      const meta = {};
-      if (wb.SheetNames.includes("ตัวกรอง")) {
-        XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null })
-          .forEach((r) => { if (r && r[0]) meta[String(r[0]).trim()] = r[1]; });
-      }
-
-      if (state.isSample) {
-        // อย่าให้ไฟล์จริงปนกับข้อมูลตัวอย่าง
-        state.checkedRaw = state.uncheckedRaw = null;
-        state.checkedMeta = state.uncheckedMeta = {};
-        state.checkedFileName = state.uncheckedFileName = "";
-        }
-      if (type === "checked") {
-        state.checkedRaw = { headers, rows, meta }; state.checkedMeta = meta; state.checkedFileName = file.name;
+      const hs = headers.map(safeStr);
+      if (!hs.includes("สินค้า")) throw new Error("bad-format");
+      const ci = hs.indexOf("คลัง");
+      const rows = aoa.slice(1).filter((r) => {
+        if (!r || r[0] === null || String(r[0]).trim() === "") return false;
+        if (ci === -1 || r[ci] === null) return true;
+        return String(r[ci]).trim().toUpperCase().startsWith(tab);   // กันแถวที่ไม่ใช่คลังของแท็บนี้
+      });
+      const raw = { headers, rows, meta: {} };
+      const name = `Google Sheets · ${tab}`;
+      if (tab === "W3") {
+        state.isSample = false;
+        state.checkedRaw = raw; state.checkedMeta = {}; state.checkedFileName = name;
+        state.uncheckedRaw = null; state.uncheckedMeta = {}; state.uncheckedFileName = "";
+        store.set("sx.data.checked", raw); store.set("sx.data.checkedName", name);
+        store.remove("sx.data.unchecked"); store.remove("sx.data.uncheckedName");
       } else {
-        state.uncheckedRaw = { headers, rows, meta }; state.uncheckedMeta = meta; state.uncheckedFileName = file.name;
+        ew.raw = raw; ew.meta = {}; ew.fileName = name;
+        ew.uncheckedRaw = null; ew.uncheckedMeta = {}; ew.uncheckedFileName = "";
+        store.set("sx.data.ew3", raw); store.set("sx.data.ew3Name", name);
+        store.remove("sx.data.ew3Unchecked"); store.remove("sx.data.ew3UncheckedName");
       }
-      // เก็บข้อมูลที่นำเข้าไว้ในเครื่อง เพื่อเปิดแอปครั้งถัดไปแล้วยังเห็นข้อมูลเดิม
-      store.set("sx.data.checked", state.checkedRaw);
-      store.set("sx.data.unchecked", state.uncheckedRaw);
-      store.set("sx.data.checkedName", state.checkedFileName);
-      store.set("sx.data.uncheckedName", state.uncheckedFileName);
       return rows.length;
     }
 
-    async function importFiles(files, forcedType) {
-      if (window.__cloudReadOnly) { showToast("โหมดออนไลน์: เฉพาะเจ้าของที่เข้าสู่ระบบแล้วเท่านั้นที่นำเข้าไฟล์ได้"); return; }
-      const list = [...files].filter(Boolean);
-      if (!list.length) return;
-      const ok = [], fail = [];
-      let gotEw = false, gotW3 = false, gotEwChecked = false, gotW3Checked = false;
-      for (const f of list) {
-        if (!/\.xlsx?$/i.test(f.name)) { fail.push(f.name); continue; }
-        try {
-          const wb = await readWorkbook(f);
-          const wh = detectWarehouse(f, wb);
-          const ewForced = forcedType === "ew3" || forcedType === "ew3u";
-          if (ewForced && wh && wh !== "EW3") throw new Error("not-ew3");
-          if (ewForced || wh === "EW3") {
-            const t = forcedType === "ew3u" ? "unchecked" : forcedType === "ew3" ? "checked" : detectType(f, wb);
-            const n = ingestEw(wb, f, t);
-            gotEw = true; if (t === "checked") gotEwChecked = true;
-            ok.push(`${f.name} → EW3 ${t === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
-            continue;
+    const SHEET_ERR = {
+      "not-shared": "ชีทยังไม่เปิดแชร์แบบ “ทุกคนที่มีลิงก์ (ผู้ดู)”",
+      "bad-format": "ชีทมีหัวคอลัมน์ไม่ตรงกับที่แอปรู้จัก",
+      "network": "เชื่อมต่อ Google Sheets ไม่ได้ (ตรวจอินเทอร์เน็ต)"
+    };
+    const hhmm = (ms) => new Date(ms).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+
+    function renderSyncLine() {
+      const el = $("syncLine"); if (!el) return;
+      const hasData = state.rows.length > 0 || ew.rows.length > 0;
+      el.className = "sync-line" + (sheetInfo.error ? " err" : "");
+      if (sheetInfo.busy && !sheetInfo.at) el.textContent = "กำลังดึงข้อมูลจาก Google Sheets…";
+      else if (sheetInfo.error) el.innerHTML = `⚠ ${esc(sheetInfo.error)}${hasData ? " · แสดงข้อมูลที่เก็บไว้ล่าสุด" : ""}`;
+      else if (sheetInfo.at) el.innerHTML = `ดึงจาก Google Sheets · อัปเดตล่าสุด <b>${hhmm(sheetInfo.at)} น.</b>`;
+      else el.textContent = "";
+    }
+
+    const cloudSettled = () => new Promise((res) => { const t0 = Date.now(); (function w() { if (window.__cloudSettled || Date.now() - t0 > 4000) res(); else setTimeout(w, 150); })(); });
+
+    /* บันทึกรอบเช็คของข้อมูลที่โหลดอยู่ลงประวัติ (เฉพาะเครื่องเจ้าของ/โหมดไม่ออนไลน์; บันทึกซ้ำได้ปลอดภัย เพราะรอบเดิมถูกแทนที่) */
+    function flushHistory() {
+      if (window.__cloudReadOnly) return false;
+      try { let rec = false; if (state.checkedRaw && rptRecord("W3")) rec = true; if (ew.raw && rptRecord("EW3")) rec = true; if (rec) rptRender(); return rec; }
+      catch (e) { return false; }   // ประวัติรายงานต้องไม่ทำให้การแสดงผลล้ม
+    }
+
+    async function syncSheets(opts = {}) {
+      if (sheetInfo.busy) return;
+      sheetInfo.busy = true; $("btnSync").classList.add("busy"); renderSyncLine();
+      const tabs = ["W3", "EW3"];
+      const res = await Promise.allSettled(tabs.map((t) => fetchSheetCsv(t)));
+      const changed = {}, errs = [];
+      res.forEach((r, i) => {
+        const tab = tabs[i];
+        if (r.status === "fulfilled") {
+          if (sheetLast[tab] !== r.value) {
+            try { ingestSheet(tab, r.value); sheetLast[tab] = r.value; changed[tab] = true; }
+            catch (e) { errs.push(`${tab}: ${SHEET_ERR[e.message] || e.message}`); }
           }
-          const type = forcedType || detectType(f, wb);
-          const n = ingest(wb, f, type);
-          gotW3 = true; if (type === "checked") gotW3Checked = true;
-          ok.push(`${f.name} → ${type === "checked" ? "เช็คแล้ว" : "ยังไม่เช็ค"} (${n} บรรทัด)`);
-        } catch (err) {
-          const m = err && err.message;
-          fail.push(m === "xlsx-missing" ? "โหลดตัวอ่าน Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต" : m === "not-ew3" ? `${f.name} (ไม่ใช่ไฟล์คลัง EW3)` : f.name);
-        }
-      }
-      if (gotEw) { ew.page = 1; ewRenderAll(); }
-      if (ok.length && activePage !== "stock") setPage("stock", { noScroll: true });
-      if (gotEw && !gotW3) setTab("ew3");        // ไปแท็บที่เพิ่งนำเข้าให้เห็นผลทันที
-      else if (gotW3 && !gotEw) setTab("w3");
-      if (ok.length) { state.page = 1; renderAll(); }
-      let recorded = false;
-      try { if (gotW3Checked && rptRecord("W3")) recorded = true; if (gotEwChecked && rptRecord("EW3")) recorded = true; if (recorded) rptRender(); } catch (e) { /* ประวัติรายงานต้องไม่ทำให้การนำเข้าล้มเหลว */ }
-      const recTxt = recorded ? " · บันทึกลงสรุปรายงานแล้ว" : "";
-      if (ok.length && !fail.length) showToast(`นำเข้าสำเร็จ: ${ok.join(", ")}${recTxt}`);
-      else if (ok.length) showToast(`นำเข้าได้ ${ok.length} ไฟล์ · อ่านไม่ได้: ${fail.join(", ")}${recTxt}`);
-      else showToast(fail.some((x) => x.includes("ไม่ใช่ไฟล์คลัง EW3")) ? `ช่องนี้รับเฉพาะไฟล์คลัง EW3: ${fail.join(", ")}` : `อ่านไฟล์ไม่ได้: ${fail.join(", ")} (ต้องเป็น .xlsx)`);
+        } else errs.push(`${tab}: ${SHEET_ERR[r.reason && r.reason.message] || "อ่านไม่ได้"}`);
+      });
+      if (changed.W3) { state.page = 1; renderAll(); }
+      if (changed.EW3) { ew.page = 1; ewRenderAll(); }
+      sheetInfo.busy = false; $("btnSync").classList.remove("busy");
+      sheetInfo.error = errs.length ? errs.join(" · ") : "";
+      if (errs.length < tabs.length) sheetInfo.at = Date.now();
+      renderSyncLine();
+      // บันทึกประวัติรอบเช็ค (ทำเฉพาะเครื่องเจ้าของ / โหมดไม่ออนไลน์)
+      if (changed.W3 || changed.EW3) { await cloudSettled(); flushHistory(); }
+      if (opts.manual) showToast(errs.length ? `อัปเดตไม่สำเร็จ: ${sheetInfo.error}` : (changed.W3 || changed.EW3) ? "อัปเดตข้อมูลจากชีทแล้ว" : "ข้อมูลในชีทยังเหมือนเดิม");
+    }
+
+    function startSheetSync() {
+      syncSheets();
+      setInterval(() => { if (document.visibilityState === "visible") syncSheets(); }, SHEET.refreshMs);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - sheetInfo.at > 60000) syncSheets(); });
     }
 
     /* ---------- export ---------- */
@@ -1754,57 +1754,6 @@
     }
     const ewKey = (r) => r.barcode || r.product;
     const ewMismatch = (r) => !r.isUnchecked && (hasDiff(r) || (!!r.checkStatus && r.checkStatus !== "ตรง"));
-
-    /* รหัสคลังของไฟล์: จากแผ่น "ตัวกรอง" → คอลัมน์ "คลัง" → ชื่อไฟล์ */
-    function detectWarehouse(file, wb) {
-      const norm = (v) => String(v === null || v === undefined ? "" : v).trim().split(/[\s·]/)[0].toUpperCase();
-      try {
-        if (wb.SheetNames.includes("ตัวกรอง")) {
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null });
-          const r = rows.find((x) => x && String(x[0]).trim() === "คลัง");
-          if (r && r[1]) { const w = norm(r[1]); if (w) return w; }
-        }
-        const sn = wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0];
-        const ws = wb.Sheets[sn];
-        if (ws) {
-          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
-          const ci = (aoa[0] || []).map(safeStr).indexOf("คลัง");
-          if (ci !== -1) {
-            const row = aoa.slice(1).find((x) => x && x[ci]);
-            if (row) { const w = norm(row[ci]); if (w) return w; }
-          }
-        }
-      } catch (e) { /* fall through to file name */ }
-      return /ew3/i.test(file.name) ? "EW3" : "";
-    }
-
-    function ingestEw(wb, file, type) {
-      type = type || "checked";
-      const other = wb.SheetNames.find((s) => s !== "ตัวกรอง") || wb.SheetNames[0];
-      const sheetName = type === "checked"
-        ? (wb.SheetNames.includes("รายการสินค้า") ? "รายการสินค้า" : other)
-        : (wb.SheetNames.includes("ยังไม่เช็ค") ? "ยังไม่เช็ค" : other);
-      const ws = wb.Sheets[sheetName];
-      if (!ws) throw new Error("no-sheet");
-      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
-      const headers = aoa[0] || [];
-      const rows = aoa.slice(1).filter((r) => r && r[0] !== null && r[0] !== undefined && String(r[0]).trim() !== "");
-      const meta = {};
-      if (wb.SheetNames.includes("ตัวกรอง")) {
-        XLSX.utils.sheet_to_json(wb.Sheets["ตัวกรอง"], { header: 1, defval: null })
-          .forEach((r) => { if (r && r[0]) meta[String(r[0]).trim()] = r[1]; });
-      }
-      if (type === "checked") {
-        ew.raw = { headers, rows, meta }; ew.meta = meta; ew.fileName = file.name;
-        store.set("sx.data.ew3", ew.raw);
-        store.set("sx.data.ew3Name", ew.fileName);
-      } else {
-        ew.uncheckedRaw = { headers, rows, meta }; ew.uncheckedMeta = meta; ew.uncheckedFileName = file.name;
-        store.set("sx.data.ew3Unchecked", ew.uncheckedRaw);
-        store.set("sx.data.ew3UncheckedName", ew.uncheckedFileName);
-      }
-      return rows.length;
-    }
 
     function ewNormalize() {
       const out = [];
@@ -1938,11 +1887,6 @@
       const nChecked = ew.raw && ew.raw.rows ? ew.raw.rows.length : 0;
       const nUnc = ew.uncheckedRaw && ew.uncheckedRaw.rows ? ew.uncheckedRaw.rows.length : 0;
       const n = nChecked + nUnc;
-      $("ewFileInfo").textContent = ew.fileName ? `${ew.fileName} (${nChecked} บรรทัด)` : nChecked > 0 ? `${nChecked} บรรทัด` : "ยังไม่มีไฟล์";
-      $("slotEw3").classList.toggle("has-file", nChecked > 0);
-      $("ewUncheckedFileInfo").textContent = ew.uncheckedFileName ? `${ew.uncheckedFileName} (${nUnc} บรรทัด)` : nUnc > 0 ? `${nUnc} บรรทัด` : "ยังไม่มีไฟล์";
-      $("slotEw3Unchecked").classList.toggle("has-file", nUnc > 0);
-
       const cnt = $("tabEw3Count");
       const skus = new Set(ew.rows.map(ewKey)).size;
       cnt.textContent = skus.toLocaleString();
@@ -1951,7 +1895,7 @@
       if (activeTab !== "ew3") return;
       const parts = [];
       if (n > 0) {
-        parts.push('<span class="tag live">ข้อมูลจากไฟล์</span>');
+        parts.push('<span class="tag live">ข้อมูลจากชีท</span>');
         const pick = (k) => safeStr(ew.meta[k] || ew.uncheckedMeta[k]);
         const wh = pick("คลัง") || "EW3";
         parts.push(`<span>คลัง <b>${esc(wh)}</b></span>`);
@@ -1960,7 +1904,7 @@
         const who = pick("ผู้เช็ค");
         if (who) parts.push(`<span>ผู้เช็ค <b>${esc(who)}</b></span>`);
       } else {
-        parts.push("<span>ยังไม่มีข้อมูลคลัง EW3 กด “นำเข้าไฟล์” แล้วเลือกไฟล์ EW3</span>");
+        parts.push("<span>กำลังรอข้อมูลจากชีท EW3</span>");
       }
       $("metaLine").innerHTML = parts.join("");
     }
@@ -2134,7 +2078,7 @@
       empty.hidden = total > 0;
       if (total === 0) {
         empty.innerHTML = ew.rows.length === 0
-          ? '<p>ยังไม่มีข้อมูลคลัง EW3</p><button type="button" class="btn btn-primary" data-ew-act="import">นำเข้าไฟล์ EW3</button>'
+          ? '<p>ยังไม่มีข้อมูลจากชีท EW3</p><button type="button" class="btn btn-primary" data-ew-act="sync">อัปเดตจากชีท</button>'
           : '<p>ไม่พบรายการที่ตรงกับตัวกรอง</p><button type="button" class="btn" data-ew-act="reset">ล้างตัวกรอง</button>';
       }
       const end = Math.min(start + ew.pageSize, total);
@@ -2219,18 +2163,6 @@
       showToast(`ส่งออก CSV EW3 ${list.length.toLocaleString()} รายการแล้ว`);
     }
 
-    function ewClearData() {
-      if (!window.confirm("ล้างข้อมูลคลัง EW3 ที่โหลดอยู่? (ข้อมูลคลัง W3 จะไม่ถูกลบ)")) return;
-      ew.raw = null; ew.meta = {}; ew.fileName = "";
-      ew.uncheckedRaw = null; ew.uncheckedMeta = {}; ew.uncheckedFileName = "";
-      store.remove("sx.data.ew3"); store.remove("sx.data.ew3Name");
-      store.remove("sx.data.ew3Unchecked"); store.remove("sx.data.ew3UncheckedName");
-      ew.filter = "all"; ew.vendor = "all"; ew.search = ""; ew.sort = "original"; ew.page = 1;
-      $("ewSearch").value = ""; $("ewSortSelect").value = "original";
-      ewRenderAll();
-      showToast("ล้างข้อมูลคลัง EW3 แล้ว");
-    }
-
     /* ---------- tabs ---------- */
     function setTab(t, opts) {
       activeTab = t === "ew3" ? "ew3" : "w3";
@@ -2240,7 +2172,6 @@
       [["tabW3", !isEw], ["tabEw3", isEw]].forEach(([id, on]) => { $(id).setAttribute("aria-selected", on ? "true" : "false"); $(id).tabIndex = on ? 0 : -1; });
       $("pageTitle").textContent = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คสต็อก & วันหมดอายุ";
       $("w3Settings").hidden = isEw;
-      $("btnClearAll").textContent = isEw ? "ล้างข้อมูลคลัง EW3" : "ล้างข้อมูลคลัง W3";
       document.title = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คสต็อก & วันหมดอายุ (Stock Expiry Summary)";
       closeMenus();
       renderMeta(); ewRenderMeta();
@@ -2449,9 +2380,9 @@
       $("rptClear").hidden = ro || !hasHist;
       $("rptEmpty").hidden = hasHist;
       $("rptBody").hidden = !hasHist;
-      $("rptEmptyHint").textContent = ro ? "ข้อมูลนี้จะปรากฏเมื่อเจ้าของนำเข้าไฟล์" : loaded ? "ตอนนี้มีข้อมูลที่โหลดอยู่ในแอป กดปุ่ม “บันทึกข้อมูลที่โหลดอยู่เป็นรอบเช็ค” เพื่อเริ่มเก็บประวัติจากข้อมูลชุดนี้" : "";
+      $("rptEmptyHint").textContent = ro ? "ข้อมูลนี้จะปรากฏเมื่อเจ้าของเปิดแอปหลังอัปเดตชีทเช็คสต๊อก" : loaded ? "ตอนนี้มีข้อมูลที่โหลดอยู่ในแอป กดปุ่ม “บันทึกข้อมูลที่โหลดอยู่เป็นรอบเช็ค” เพื่อเริ่มเก็บประวัติจากข้อมูลชุดนี้" : "";
       const n = Object.keys(rpt.hist.ledger).length;
-      const on = $("orderDataNote"); if (on) on.textContent = hasHist ? `ข้อมูลจากหน้าสรุปรายงานที่พร้อมใช้: ${rpt.hist.snaps.length} รอบเช็ค · ${n.toLocaleString()} Lot` : "ยังไม่มีข้อมูลจากหน้าสรุปรายงาน (นำเข้าไฟล์เช็คเพื่อเริ่มเก็บประวัติ)";
+      const on = $("orderDataNote"); if (on) on.textContent = hasHist ? `ข้อมูลจากหน้าสรุปรายงานที่พร้อมใช้: ${rpt.hist.snaps.length} รอบเช็ค · ${n.toLocaleString()} Lot` : "ยังไม่มีข้อมูลจากหน้าสรุปรายงาน (อัปเดตชีทเช็คสต๊อกเพื่อเริ่มเก็บประวัติ)";
       if (!hasHist) return;
       const R = rptCompute();
       const last = rpt.hist.snaps[rpt.hist.snaps.length - 1];
@@ -2512,8 +2443,6 @@
         if (h === "#report" || h === "#order") { if (activePage !== h.slice(1)) setPage(h.slice(1)); }
         else if (activePage !== "stock" || (h === "#ew3") !== (activeTab === "ew3")) { activePage !== "stock" && setPage("stock", { noScroll: true }); setTab(h === "#ew3" ? "ew3" : "w3"); }
       });
-      $("inputEw3").addEventListener("change", (e) => { importFiles(e.target.files, "ew3"); e.target.value = ""; });
-      $("inputEw3Unchecked").addEventListener("change", (e) => { importFiles(e.target.files, "ew3u"); e.target.value = ""; });
 
       document.querySelectorAll("[data-ew-filter]").forEach((el) => {
         el.addEventListener("click", () => { ewSetFilter(el.dataset.ewFilter); if (el.dataset.ewFilter !== "all") ewScrollToTable(); });
@@ -2545,7 +2474,7 @@
       $("ewEmpty").addEventListener("click", (e) => {
         const act = e.target.closest("[data-ew-act]");
         if (!act) return;
-        if (act.dataset.ewAct === "import") $("inputEw3").click(); else ewResetFilters();
+        if (act.dataset.ewAct === "sync") syncSheets({ manual: true }); else ewResetFilters();
       });
       $("ewPageSize").addEventListener("change", (e) => { ew.pageSize = parseInt(e.target.value, 10) || 50; ew.page = 1; ewRenderTable(); });
       $("btnEwPrev").addEventListener("click", () => { if (ew.page > 1) { ew.page--; ewRenderTable(); } });
@@ -2553,22 +2482,6 @@
     }
 
     /* ---------- data actions ---------- */
-    function clearAllData() {
-      if (window.__cloudReadOnly) { showToast("โหมดออนไลน์: เฉพาะเจ้าของเท่านั้นที่ล้างข้อมูลได้"); return; }
-      if (activeTab === "ew3") return ewClearData();
-      if (!window.confirm("ล้างข้อมูลคลัง W3 ที่โหลดอยู่? (ข้อมูลคลัง EW3 จะไม่ถูกลบ)")) return;
-      state.checkedRaw = state.uncheckedRaw = null;
-      store.remove("sx.data.checked"); store.remove("sx.data.unchecked");
-      store.remove("sx.data.checkedName"); store.remove("sx.data.uncheckedName");
-      state.checkedMeta = state.uncheckedMeta = {};
-      state.checkedFileName = state.uncheckedFileName = "";
-      state.filter = "all"; state.vendor = "all"; state.search = "";
-      $("searchInput").value = "";
-      state.page = 1;
-      renderAll();
-      showToast("ล้างข้อมูลแล้ว กด “นำเข้าไฟล์” เพื่อโหลดไฟล์ใหม่");
-    }
-
     /* ---------- UI wiring ---------- */
     function closeMenus() {
       document.querySelectorAll(".menu").forEach((m) => { m.hidden = true; });
@@ -2641,37 +2554,14 @@
 
       $("btnExportXlsx").addEventListener("click", () => { closeMenus(); exportExcel(); });
       $("btnExportCsv").addEventListener("click", () => { closeMenus(); exportCsv(); });
-      $("btnClearAll").addEventListener("click", () => { closeMenus(); clearAllData(); });
+      $("btnSync").addEventListener("click", () => syncSheets({ manual: true }));
+      $("btnOpenSheet").addEventListener("click", () => { closeMenus(); window.open(sheetUrl(), "_blank", "noopener"); });
       $("btnAddStatus").addEventListener("click", addStatus);
       $("statusEditor").addEventListener("click", e => {
         const save = e.target.closest('[data-save-status]');
         const del = e.target.closest('[data-delete-status]');
         if (save) saveStatus(save.dataset.saveStatus);
         if (del) deleteStatus(del.dataset.deleteStatus);
-      });
-
-      /* import dialog */
-      const dlg = $("importDialog");
-      $("btnImport").addEventListener("click", () => dlg.showModal());
-      $("btnCloseDialog").addEventListener("click", () => dlg.close());
-      $("btnDoneDialog").addEventListener("click", () => dlg.close());
-      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-      document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => $(b.dataset.pick).click()));
-      [["inputChecked", "checked"], ["inputUnchecked", "unchecked"]].forEach(([id, type]) => {
-        $(id).addEventListener("change", (e) => { importFiles(e.target.files, type); e.target.value = ""; });
-      });
-
-      /* drag & drop anywhere */
-      const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
-      ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => {
-        if (hasFiles(e)) { e.preventDefault(); document.body.classList.add("dragging"); }
-      }));
-      document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
-      document.addEventListener("drop", (e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        document.body.classList.remove("dragging");
-        importFiles(e.dataTransfer.files);
       });
 
       /* summary shortcuts */
@@ -2710,7 +2600,7 @@
       $("emptyState").addEventListener("click", (e) => {
         const act = e.target.closest("[data-act]");
         if (!act) return;
-        if (act.dataset.act === "import") $("importDialog").showModal();
+        if (act.dataset.act === "sync") syncSheets({ manual: true });
         else resetFilters();
       });
 
@@ -2733,7 +2623,7 @@
       state.checkedFileName = store.get("sx.data.checkedName", "");
       state.uncheckedFileName = store.get("sx.data.uncheckedName", "");
       if (!state.checkedRaw && !state.uncheckedRaw) {
-        // ไม่มีข้อมูลที่บันทึกไว้ ให้เริ่มหน้าเปล่าเพื่อรอผู้ใช้เลือกไฟล์เอง
+        // ไม่มีข้อมูลที่เก็บไว้ ให้เริ่มหน้าเปล่าเพื่อรอข้อมูลจากชีทเอง
         renderAll();
       } else { renderAll(); }
 
@@ -2745,6 +2635,7 @@
       const h0 = location.hash;
       setTab(h0 === "#ew3" ? "ew3" : store.get("sx.tab", "w3"), { noScroll: true });
       if (h0 === "#report" || h0 === "#order") setPage(h0.slice(1), { noScroll: true });
+      startSheetSync();
     });
 
     /* แชร์ลิงก์แอป: ส่งเป็นข้อความลิงก์ล้วน ๆ (ไม่แนบไฟล์) ให้ LINE ฯลฯ รับได้ */

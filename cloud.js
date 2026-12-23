@@ -2,15 +2,15 @@
  * - ทุกคนดูได้ (ไม่ต้องล็อกอิน) / แก้ได้เฉพาะ ownerEmail
  * - ถ้า firebase-config.js เป็น null ไฟล์นี้ไม่ทำอะไรเลย */
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
-const KEYS = ["sx.data.checked", "sx.data.unchecked", "sx.data.checkedName", "sx.data.uncheckedName", "sx.data.ew3", "sx.data.ew3Name", "sx.data.ew3Unchecked", "sx.data.ew3UncheckedName", "sx.data.history"];
+const KEYS = ["sx.data.history"]; // ข้อมูลสต็อกดึงจาก Google Sheets โดยตรง ออนไลน์เก็บเฉพาะประวัติสรุปรายงาน
 const MAX_CHARS = 900000; // เอกสาร Firestore จำกัด ~1 MiB
 const docId = (k) => k.replace(/\./g, "_");
 const keyOf = (id) => KEYS.find((k) => docId(k) === id);
 
 (async function main() {
   let cfg;
-  try { cfg = (await import("./firebase-config.js")).default; } catch (e) { return; }
-  if (!cfg || !cfg.firebase || !cfg.firebase.apiKey || !cfg.ownerEmail) return;
+  try { cfg = (await import("./firebase-config.js")).default; } catch (e) { window.__cloudSettled = true; return; }
+  if (!cfg || !cfg.firebase || !cfg.firebase.apiKey || !cfg.ownerEmail) { window.__cloudSettled = true; return; }
   if (document.readyState === "loading") await new Promise((r) => addEventListener("DOMContentLoaded", r, { once: true }));
 
   const $ = (id) => document.getElementById(id);
@@ -37,12 +37,10 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
   function fmt(ms) { if (!ms) return ""; const d = new Date(ms); const p = (n) => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
   function paintUi() {
     window.__cloudReadOnly = !isOwner;
-    $("btnImport").style.display = isOwner ? "" : "none";
-    $("btnClearAll").style.display = isOwner ? "" : "none";
     try { rptRender(); } catch (e) { /* ignore */ }
     pill.className = isOwner ? "own" : (online ? "" : "off");
     pill.textContent = isOwner ? "☁ ออนไลน์ · โหมดเจ้าของ" : (online ? "☁ ออนไลน์ · ดูอย่างเดียว" + (lastUpdated ? " · อัปเดต " + fmt(lastUpdated) : "") : "☁ ออฟไลน์ · แสดงข้อมูลล่าสุดในเครื่อง");
-    $("cloudInfo").textContent = isOwner ? `เข้าสู่ระบบเป็น ${user.email} · นำเข้าไฟล์แล้วทุกคนจะเห็นข้อมูลเดียวกัน` : "ทุกคนเห็นข้อมูลชุดเดียวกัน เฉพาะเจ้าของเท่านั้นที่นำเข้าหรือล้างข้อมูลได้";
+    $("cloudInfo").textContent = isOwner ? `เข้าสู่ระบบเป็น ${user.email} · ประวัติรอบเช็คที่บันทึกจะแสดงให้ทุกคนเห็น` : "ข้อมูลสต็อกดึงจากชีทเดียวกัน ประวัติสรุปรายงานบันทึกโดยเจ้าของเท่านั้น";
     const b = $("btnCloudAuth"); b.textContent = isOwner ? "ออกจากระบบเจ้าของ" : (user ? "ออกจากระบบ" : "เข้าสู่ระบบเจ้าของ (Google)");
   }
 
@@ -62,15 +60,8 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
       if (k in remote) { if (v[k] === null || v[k] === undefined) rawRemove(k); else rawSet(k, v[k]); } // เก็บสำเนาไว้ดูออฟไลน์; ไม่ลบข้อมูลในเครื่องที่ยังไม่อยู่บนออนไลน์
     }
     if (!changed) return;
-    state.isSample = false;
-    state.checkedRaw = v["sx.data.checked"]; state.uncheckedRaw = v["sx.data.unchecked"];
-    state.checkedMeta = state.checkedRaw?.meta || {}; state.uncheckedMeta = state.uncheckedRaw?.meta || {};
-    state.checkedFileName = v["sx.data.checkedName"] || ""; state.uncheckedFileName = v["sx.data.uncheckedName"] || "";
-    ew.raw = v["sx.data.ew3"]; ew.meta = ew.raw?.meta || {}; ew.fileName = v["sx.data.ew3Name"] || "";
-    ew.uncheckedRaw = v["sx.data.ew3Unchecked"]; ew.uncheckedMeta = ew.uncheckedRaw?.meta || {}; ew.uncheckedFileName = v["sx.data.ew3UncheckedName"] || "";
     rpt.hist = v["sx.data.history"] || emptyHist();
-    state.page = 1; ew.page = 1;
-    renderAll(); ewRenderAll(); rptRender();
+    rptRender();
   }
 
   /* ---------- push app -> cloud (owner only) ---------- */
@@ -96,7 +87,7 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
     auth = au.getAuth(app);
     try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
     catch (e) { db = fs.getFirestore(app); }
-  } catch (e) { paintUi(); pill.className = "off"; pill.textContent = "☁ เชื่อมต่อออนไลน์ไม่ได้"; return; }
+  } catch (e) { window.__cloudSettled = true; paintUi(); pill.className = "off"; pill.textContent = "☁ เชื่อมต่อออนไลน์ไม่ได้"; return; }
 
   fs.onSnapshot(fs.collection(db, "stock"), (snap) => {
     online = !snap.metadata.fromCache || online;
@@ -114,12 +105,13 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
     user = u;
     const ok = !!u && String(u.email || "").toLowerCase() === owner && u.emailVerified !== false;
     if (u && !ok) { toast("บัญชีนี้ไม่ใช่เจ้าของแอป ดูข้อมูลได้อย่างเดียว"); await au.signOut(auth); return; }
-    const was = isOwner; isOwner = ok; paintUi();
+    const was = isOwner; isOwner = ok; paintUi(); window.__cloudSettled = true;
     if (ok && !was) {
       // ครั้งแรก: ถ้าในเครื่องเจ้าของมีข้อมูลที่ยังไม่อยู่บนออนไลน์ ให้อัปโหลดขึ้นไป
       let n = 0; for (const k of KEYS) { if (!(k in remote) && store.get(k, null) !== null) { push(k, store.get(k, null)); n++; } }
       if (n) toast("อัปโหลดข้อมูลในเครื่องขึ้นออนไลน์แล้ว");
     }
+    if (ok && !was) { try { flushHistory(); } catch (e) { /* ignore */ } }   // บันทึกรอบเช็คที่ดึงมาแล้วก่อนล็อกอิน
     if (was !== isOwner) { Object.keys(applied).forEach((k) => delete applied[k]); schedule(); }
   });
 
