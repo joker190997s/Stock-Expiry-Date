@@ -37,6 +37,7 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
   function fmt(ms) { if (!ms) return ""; const d = new Date(ms); const p = (n) => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
   function paintUi() {
     window.__cloudReadOnly = !isOwner;
+    document.querySelectorAll(".owner-only").forEach((el) => { el.hidden = !isOwner; });
     try { rptRender(); } catch (e) { /* ignore */ }
     pill.className = isOwner ? "own" : (online ? "" : "off");
     pill.textContent = isOwner ? "☁ ออนไลน์ · โหมดเจ้าของ" : (online ? "☁ ออนไลน์ · ดูอย่างเดียว" + (lastUpdated ? " · อัปเดต " + fmt(lastUpdated) : "") : "☁ ออฟไลน์ · แสดงข้อมูลล่าสุดในเครื่อง");
