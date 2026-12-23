@@ -443,6 +443,8 @@
     .soon li b { font-weight: 600; }
     .soon li span { font-size: 13.5px; color: var(--muted); }
     .soon-note { margin: 14px 2px 0; font-size: 13px; color: var(--muted); }
+    #pageReport.rpt-dev .rpt > :not(.dev-card) { display: none !important; }
+    #pageReport:not(.rpt-dev) .dev-card { display: none; }
     :root[data-theme="dark"] .soon li { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
     @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .soon li { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); } }
     @media (prefers-reduced-motion: reduce) { .sn-item { transition: none; } }
@@ -685,6 +687,7 @@
               <hr />
             </div>
             <button id="btnShareLink" type="button">แชร์ลิงก์แอป</button>
+            <button id="btnSheetDiag" type="button">ตรวจการเชื่อมต่อชีท</button>
             <button id="btnOpenSheet" type="button">เปิด Google Sheets ต้นทาง</button>
           </div>
         </div>
@@ -906,12 +909,17 @@
   </main>
   </div><!-- /pageStock -->
 
-  <div id="pageReport" hidden>
+  <div id="pageReport" class="rpt-dev" hidden>   <!-- ปิดหน้าตัวเลขชั่วคราว: เอา class rpt-dev ออกเพื่อเปิดกลับ -->
     <header class="topbar"><div class="topbar-inner"><div>
       <h1>สรุปรายงาน</h1>
       <div class="meta" id="rptMeta"><span>แนวโน้มของหมดอายุจากข้อมูลเช็คสต๊อกแต่ละรอบ (ดึงจาก Google Sheets)</span></div>
     </div></div></header>
     <main class="wrap rpt">
+      <section class="soon dev-card" aria-label="กำลังพัฒนา">
+        <span class="soon-tag">กำลังพัฒนา</span>
+        <h2>หน้าสรุปรายงานกำลังพัฒนา</h2>
+        <p class="soon-note" style="margin-top:6px">ข้อมูลที่ใช้สรุปยังไม่เพียงพอ จึงปิดตัวเลขและกราฟไว้ก่อนเพื่อไม่ให้แสดงข้อมูลที่ยังไม่แม่นยำ ระบบยังเก็บประวัติการเช็คสต๊อกจากชีทเงียบ ๆ ต่อไป เมื่อพร้อมจะเปิดหน้านี้ให้ใช้งาน</p>
+      </section>
       <div class="rpt-bar">
         <label class="rpt-f"><span>คลัง</span>
           <select id="rptWh" class="sel"><option value="all">ทุกคลัง (W3 + EW3)</option><option value="W3">W3</option><option value="EW3">EW3 ของเสีย</option></select></label>
@@ -987,16 +995,23 @@
       <div class="meta"><span>คาดการณ์ล่วงหน้าเพื่อลดของหมดอายุ</span></div>
     </div></div></header>
     <main class="wrap">
-      <section class="soon" aria-label="ฟีเจอร์ที่วางแผนไว้">
+      <section class="soon" aria-label="กำลังพัฒนา">
         <span class="soon-tag">กำลังพัฒนา</span>
-        <h2>สิ่งที่จะอยู่ในหน้านี้</h2>
-        <ul><li><b>ความเสี่ยงขายไม่ทัน</b><span>ดูอัตราการขายแล้วเตือนว่ารายการไหนควรจัดโปรตอนนี้</span></li><li><b>ปริมาณที่ควรสั่ง</b><span>ลดการสั่งสินค้าที่ขายช้าและมักเหลือจนหมดอายุ</span></li><li><b>ลำดับความสำคัญ</b><span>เรียงรายการที่ต้องตัดสินใจก่อนจากอายุคงเหลือและยอดขาย</span></li></ul>
-        <p id="orderDataNote" class="soon-note"></p>
-        <p class="soon-note">หน้านี้ต้องมีข้อมูลยอดขาย (เช่น ไฟล์ Excel ยอดขายรายเดือน) เพิ่มเติม จึงจะคำนวณได้ ตอนนี้ยังเป็นเมนูเปล่า ๆ ก่อน</p>
+        <h2>หน้าแนะนำสั่งซื้อกำลังพัฒนา</h2>
+        <p class="soon-note" style="margin-top:6px">หน้านี้จะแนะนำจำนวนที่ควรสั่งจากสต๊อกที่เช็คและสถิติของเสีย ต้องรอข้อมูลให้เพียงพอก่อน ตอนนี้ยังไม่เปิดให้ใช้งาน</p>
+        <p id="orderDataNote" class="soon-note" hidden></p>
       </section>
     </main>
   </div>
   </div><!-- /appMain -->
+
+  <dialog id="diagDialog" class="dlg">
+    <form method="dialog">
+      <h2>ตรวจการเชื่อมต่อชีท</h2>
+      <pre id="diagText" style="white-space: pre-wrap; font-size: 13px; line-height: 1.55; margin: 8px 0 14px;"></pre>
+      <div style="display:flex; gap:8px; justify-content:flex-end"><button class="btn btn-primary" value="close">ปิด</button></div>
+    </form>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
@@ -1517,29 +1532,50 @@
     };
     const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${SHEET.id}/edit?gid=${SHEET.tabs.W3.gid}`;
     const sheetLast = { W3: null, EW3: null };
-    const sheetInfo = { at: 0, error: "", busy: false };
+    const sheetInfo = { at: 0, error: "", busy: false, diag: {} };
 
     function sheetCandidates(tab) {
       const t = SHEET.tabs[tab], base = `https://docs.google.com/spreadsheets/d/${SHEET.id}`, out = [];
-      if (SHEET.published[tab]) out.push(SHEET.published[tab]);
-      out.push(`${base}/export?format=csv&gid=${t.gid}`);
-      out.push(`${base}/gviz/tq?tqx=out:csv&gid=${t.gid}`);
+      if (SHEET.published[tab]) out.push(["published", SHEET.published[tab]]);
+      out.push(["export", `${base}/export?format=csv&gid=${t.gid}`]);
+      out.push(["gviz-name", `${base}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`]);
+      out.push(["gviz-gid", `${base}/gviz/tq?tqx=out:csv&headers=1&gid=${t.gid}`]);
       return out;
     }
 
-    /* อ่านข้อความ CSV ของแท็บ: ลองทีละลิงก์ ใช้ลิงก์แรกที่ได้ข้อมูลหน้าตาถูกต้อง */
+    /* แปลง CSV ของแท็บ → {headers, rows} โดยไม่แตะข้อมูลในแอป (rows = แถวที่เป็นของคลังนั้นจริง) */
+    function parseSheet(tab, text) {
+      const aoa = parseCsv(text);
+      const headers = aoa[0] || [];
+      const hs = headers.map(safeStr);
+      if (!hs.includes("สินค้า")) throw new Error("bad-format");
+      const ci = hs.indexOf("คลัง");
+      const body = aoa.slice(1).filter((r) => r && r[0] !== null && String(r[0]).trim() !== "");
+      const rows = body.filter((r) => ci === -1 || r[ci] === null || String(r[ci]).trim().toUpperCase().startsWith(tab));   // กันแถวที่ไม่ใช่คลังของแท็บนี้
+      return { headers, rows, total: body.length };
+    }
+
+    /* อ่านแท็บ: ลองทีละลิงก์ ใช้ลิงก์แรกที่ได้ข้อมูลหน้าตาถูกต้องและมีแถวของคลังนั้นจริง (กันได้หน้า/แท็บผิดโดยไม่แจ้ง) */
     async function fetchSheetCsv(tab) {
-      let lastErr = null;
-      for (const u of sheetCandidates(tab)) {
+      let lastErr = null; const attempts = [];
+      for (const [via, u] of sheetCandidates(tab)) {
+        const at = { via };
+        attempts.push(at);
         try {
           const res = await fetch(u, { cache: "no-store" });
-          if (!res.ok) { lastErr = new Error(res.status === 401 || res.status === 403 || res.status === 404 ? "not-shared" : "http-" + res.status); continue; }
+          at.status = res.status;
+          if (!res.ok) { at.err = "http"; lastErr = new Error(res.status === 401 || res.status === 403 || res.status === 404 ? "not-shared" : "http-" + res.status); continue; }
           const text = await res.text();
-          if (/^\s*</.test(text)) { lastErr = new Error("not-shared"); continue; }   // หน้า login ของ Google
-          if (!text.includes("สินค้า")) { lastErr = new Error("bad-format"); continue; }
-          return text;
-        } catch (e) { lastErr = lastErr && lastErr.message === "not-shared" ? lastErr : new Error("network"); }
+          if (/^\s*</.test(text)) { at.err = "html"; lastErr = new Error("not-shared"); continue; }   // หน้า login ของ Google
+          let parsed;
+          try { parsed = parseSheet(tab, text); } catch (e) { at.err = e.message; lastErr = e; continue; }
+          at.total = parsed.total; at.accepted = parsed.rows.length; at.cols = parsed.headers.length;
+          if (!parsed.rows.length) { lastErr = new Error("empty-tab"); continue; }
+          sheetInfo.diag[tab] = { via, attempts, total: parsed.total, accepted: parsed.rows.length, cols: parsed.headers.length };
+          return { text, parsed };
+        } catch (e) { at.err = "network"; lastErr = lastErr && lastErr.message === "not-shared" ? lastErr : new Error("network"); }
       }
+      sheetInfo.diag[tab] = { via: "-", attempts, total: 0, accepted: 0, cols: 0 };
       throw lastErr || new Error("network");
     }
 
@@ -1558,18 +1594,9 @@
       return rows.map((r) => r.map((v) => (v === "" ? null : v)));
     }
 
-    /* แปลง CSV ของแท็บ → raw {headers, rows} แล้วใส่เข้าคลังนั้น (ใช้ตัวแปลงเดิมของแอป) */
-    function ingestSheet(tab, text) {
-      const aoa = parseCsv(text);
-      const headers = aoa[0] || [];
-      const hs = headers.map(safeStr);
-      if (!hs.includes("สินค้า")) throw new Error("bad-format");
-      const ci = hs.indexOf("คลัง");
-      const rows = aoa.slice(1).filter((r) => {
-        if (!r || r[0] === null || String(r[0]).trim() === "") return false;
-        if (ci === -1 || r[ci] === null) return true;
-        return String(r[ci]).trim().toUpperCase().startsWith(tab);   // กันแถวที่ไม่ใช่คลังของแท็บนี้
-      });
+    /* ใส่ข้อมูลที่อ่านได้ของแท็บเข้าคลังนั้น (ใช้ตัวแปลงเดิมของแอป) */
+    function ingestSheet(tab, parsed) {
+      const { headers, rows } = parsed;
       const raw = { headers, rows, meta: {} };
       const name = `Google Sheets · ${tab}`;
       if (tab === "W3") {
@@ -1590,6 +1617,7 @@
     const SHEET_ERR = {
       "not-shared": "ชีทยังไม่เปิดแชร์แบบ “ทุกคนที่มีลิงก์ (ผู้ดู)”",
       "bad-format": "ชีทมีหัวคอลัมน์ไม่ตรงกับที่แอปรู้จัก",
+      "empty-tab": "อ่านแท็บได้แต่ไม่พบแถวสินค้าของคลังนี้",
       "network": "เชื่อมต่อ Google Sheets ไม่ได้ (ตรวจอินเทอร์เน็ต)"
     };
     const hhmm = (ms) => new Date(ms).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
@@ -1622,8 +1650,8 @@
       res.forEach((r, i) => {
         const tab = tabs[i];
         if (r.status === "fulfilled") {
-          if (sheetLast[tab] !== r.value) {
-            try { ingestSheet(tab, r.value); sheetLast[tab] = r.value; changed[tab] = true; }
+          if (sheetLast[tab] !== r.value.text) {
+            try { ingestSheet(tab, r.value.parsed); sheetLast[tab] = r.value.text; changed[tab] = true; }
             catch (e) { errs.push(`${tab}: ${SHEET_ERR[e.message] || e.message}`); }
           }
         } else errs.push(`${tab}: ${SHEET_ERR[r.reason && r.reason.message] || "อ่านไม่ได้"}`);
@@ -1636,7 +1664,24 @@
       renderSyncLine();
       // บันทึกประวัติรอบเช็ค (ทำเฉพาะเครื่องเจ้าของ / โหมดไม่ออนไลน์)
       if (changed.W3 || changed.EW3) { await cloudSettled(); flushHistory(); }
-      if (opts.manual) showToast(errs.length ? `อัปเดตไม่สำเร็จ: ${sheetInfo.error}` : (changed.W3 || changed.EW3) ? "อัปเดตข้อมูลจากชีทแล้ว" : "ข้อมูลในชีทยังเหมือนเดิม");
+      if (opts.manual) {
+        const cnt = `W3 ${state.rows.length} แถว · EW3 ${ew.rows.length} แถว`;
+        showToast(errs.length ? `อัปเดตไม่สำเร็จ: ${sheetInfo.error}` : (changed.W3 || changed.EW3) ? `อัปเดตข้อมูลจากชีทแล้ว (${cnt})` : `ข้อมูลในชีทยังเหมือนเดิม (${cnt})`);
+      }
+    }
+
+    /* หน้าต่างตรวจการเชื่อมต่อ: บอกว่าแต่ละแท็บอ่านจากลิงก์ไหน ได้กี่แถว และลิงก์ไหนล้มเหลวเพราะอะไร */
+    function showSheetDiag() {
+      const lines = ["แท็บ · ลิงก์ที่ใช้ · แถวทั้งหมด → แถวที่ใช้ได้ · จำนวนคอลัมน์", ""];
+      ["W3", "EW3"].forEach((tab) => {
+        const d = sheetInfo.diag[tab];
+        if (!d) { lines.push(`${tab}: ยังไม่ได้ดึง`); return; }
+        lines.push(`${tab}: ${d.accepted ? "✅ ใช้ " + d.via : "❌ ไม่สำเร็จ"} · ${d.total} → ${d.accepted} แถว · ${d.cols} คอลัมน์`);
+        d.attempts.forEach((a) => lines.push(`   - ${a.via}: ${a.err ? "ล้มเหลว (" + a.err + (a.status ? " " + a.status : "") + ")" : "ได้ " + a.total + " → " + a.accepted + " แถว"}`));
+      });
+      lines.push("", `แถวที่แสดงอยู่ตอนนี้: W3 ${state.rows.length} · EW3 ${ew.rows.length}`, `ชื่อชีท: ${SHEET.id.slice(0, 8)}…`);
+      $("diagText").textContent = lines.join("\n");
+      $("diagDialog").showModal();
     }
 
     function startSheetSync() {
@@ -2182,7 +2227,7 @@
 
 
     /* ================= สรุปรายงาน: ประวัติรอบเช็ค + กราฟแนวโน้ม ================= */
-    const emptyHist = () => ({ v: 1, snaps: [], ledger: {} });
+    const emptyHist = () => ({ v: 2, snaps: [], ledger: {} });
     const RPT_SOON_OPTS = [30, 45, 60, 75, 90];
     const rpt = { soon: (() => { const v = parseInt(store.get("sx.rptSoon", 75), 10); return RPT_SOON_OPTS.includes(v) ? v : 75; })(), hist: store.get("sx.data.history", null) || emptyHist(), wh: "all", scope: "expired", month: null };
     const RPT_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
@@ -2208,17 +2253,40 @@
       const lots = rows.filter((r) => r.expDate && (r.lotCountPcs || 0) > 0);
       let pcs = 0, expPcs = 0, expLots = 0;
       lots.forEach((r) => { pcs += r.lotCountPcs; if (isoDay(r.expDate) < checkISO) { expPcs += r.lotCountPcs; expLots++; } });
-      const h = rpt.hist, id = `${wh}|${checkISO}`;
+      const h = rpt.hist, id = `${wh}|${checkISO}`, wc = wh === "W3" ? "W" : "E";
+      h.v = 2;
       h.snaps = h.snaps.filter((x) => x.id !== id);
       h.snaps.push({ id, wh, check: checkISO, at: new Date().toISOString(), file: fileName || "", lots: lots.length, pcs, expPcs, expLots });
       h.snaps.sort((a, b) => (a.check < b.check ? -1 : a.check > b.check ? 1 : a.at < b.at ? -1 : 1));
+      /* ประวัติรายล็อต: ledger[key] = [wh, barcode, product, lot, exp, pcs(ล่าสุด), vendor, เห็นล่าสุด, เห็นครั้งแรก, trail]
+         trail = [[วันที่เช็ค, ชิ้น, "W"|"E", ส่วนต่าง(ชิ้น)], ...] เรียงตามวันที่ — ใช้คำนวณยอดออก/อายุตอนรับของ/ขายไม่ทัน */
+      Object.values(h.ledger).forEach((a) => {                       // ข้อมูลรุ่นเก่า (v1) ยังไม่มี trail → สร้างจากข้อมูลล่าสุดที่มี
+        if (!a[9]) { a[8] = a[7]; a[9] = [[a[7], a[5], a[0] === "W3" ? "W" : "E", 0]]; }
+      });
+      Object.entries(h.ledger).forEach(([k, a]) => {                 // รอบเดิม (วันเช็ค+คลังเดียวกัน) ถูกแทนที่: ล้างของเก่าก่อนใส่ใหม่
+        const t = a[9].filter((x) => !(x[0] === checkISO && x[2] === wc));
+        if (t.length === a[9].length) return;
+        if (!t.length) { delete h.ledger[k]; return; }
+        a[9] = t; const last = t[t.length - 1]; a[5] = last[1]; a[7] = last[0]; a[0] = last[2] === "W" ? "W3" : "EW3";
+      });
       lots.forEach((r) => {
-        const e = isoDay(r.expDate), key = `${r.barcode || r.product}|${r.lot}|${e}`, old = h.ledger[key];
-        if (!old || old[7] <= checkISO) h.ledger[key] = [wh, r.barcode, r.product, r.lot, e, r.lotCountPcs, r.vendor || NO_VENDOR, checkISO];
+        const e = isoDay(r.expDate), key = `${r.barcode || r.product}|${r.lot}|${e}`;
+        const point = [checkISO, r.lotCountPcs, wc, r.diffPcs || 0];
+        let a = h.ledger[key];
+        if (!a) { h.ledger[key] = [wh, r.barcode, r.product, r.lot, e, r.lotCountPcs, r.vendor || NO_VENDOR, checkISO, checkISO, [point]]; return; }
+        a[9].push(point); a[9].sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[2] < y[2] ? -1 : 1));
+        a[8] = a[9][0][0];
+        const last = a[9][a[9].length - 1];
+        if (last === point) { a[0] = wh; a[1] = r.barcode; a[2] = r.product; a[3] = r.lot; a[5] = r.lotCountPcs; a[6] = r.vendor || NO_VENDOR; a[7] = checkISO; }
       });
       let json = JSON.stringify(h);
-      if (json.length > 850000) {   // ป้องกันเกินขนาดเอกสารออนไลน์: ตัด Lot เก่าสุดออก
+      if (json.length > 850000) {   // ป้องกันเกินขนาดเอกสารออนไลน์: ตัดประวัติรายรอบเก่าสุดของแต่ละ Lot ก่อน แล้วค่อยตัด Lot เก่าสุด
+        Object.values(h.ledger).forEach((a) => { if (a[9].length > 26) a[9] = a[9].slice(-26); });
+        json = JSON.stringify(h);
+      }
+      for (let guard = 0; json.length > 850000 && guard < 12; guard++) {
         Object.entries(h.ledger).sort((a, b) => (a[1][7] < b[1][7] ? -1 : 1)).slice(0, Math.ceil(Object.keys(h.ledger).length * 0.2)).forEach(([k]) => delete h.ledger[k]);
+        json = JSON.stringify(h);
       }
       store.set("sx.data.history", h);
       return h.snaps.find((x) => x.id === id);
@@ -2555,6 +2623,7 @@
       $("btnExportXlsx").addEventListener("click", () => { closeMenus(); exportExcel(); });
       $("btnExportCsv").addEventListener("click", () => { closeMenus(); exportCsv(); });
       $("btnSync").addEventListener("click", () => syncSheets({ manual: true }));
+      $("btnSheetDiag").addEventListener("click", () => { closeMenus(); showSheetDiag(); });
       $("btnOpenSheet").addEventListener("click", () => { closeMenus(); window.open(sheetUrl(), "_blank", "noopener"); });
       $("btnAddStatus").addEventListener("click", addStatus);
       $("statusEditor").addEventListener("click", e => {
