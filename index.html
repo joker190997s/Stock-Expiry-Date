@@ -167,6 +167,8 @@
     .sync-line { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
     .sync-line b { font-weight: 600; }
     .sync-line.err { color: var(--expired-ink, #b42318); }
+    .head-text { min-width: 0; flex: 1 1 280px; }
+    .sync-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #btnSync.busy #syncIcon { display: inline-block; animation: syncspin 1s linear infinite; }
     @keyframes syncspin { to { transform: rotate(360deg); } }
     .more-row { display: flex; justify-content: center; padding: 0 12px 14px; }
@@ -610,6 +612,9 @@
       background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%), linear-gradient(135deg, #ec8a3d, #c9452f);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px -8px rgba(201, 69, 47, .6);
     }
+    .wh-select { font-weight: 700; min-width: 150px; }
+    @media (max-width: 600px) { .actions { flex-wrap: wrap; } .wh-select { flex: 1 1 100%; width: 100%; } }
+    .wh-select.ew { color: #b6401f; }
     .tab .count { min-width: 22px; padding: 0 7px; border-radius: 999px; font-size: 12px; line-height: 20px; text-align: center; background: var(--idle-tint); }
     .tab[aria-selected="true"] .count { background: rgba(255,255,255,.28); }
 
@@ -661,12 +666,13 @@
   <div id="pageStock">
   <header class="topbar">
     <div class="topbar-inner">
-      <div>
-        <h1 id="pageTitle">สรุปการเช็คสต็อก & วันหมดอายุ</h1>
+      <div class="head-text">
+        <h1 id="pageTitle">สรุปการเช็คคลัง W3</h1>
         <div id="metaLine" class="meta"></div>
         <div id="syncLine" class="sync-line" role="status" aria-live="polite"></div>
       </div>
       <div class="actions">
+        <select id="whSelect" class="sel wh-select" aria-label="เลือกคลัง"><option value="w3">คลัง W3</option><option value="ew3">คลัง EW3 · ของเสีย</option></select>
         <button id="btnSync" type="button" class="btn btn-primary"><span id="syncIcon" aria-hidden="true">⟳</span> อัปเดตจากชีท</button>
 
         <div class="menu-wrap">
@@ -696,12 +702,7 @@
   </header>
 
   <main class="wrap">
-    <nav class="tabs" role="tablist" aria-label="เลือกคลัง">
-      <button id="tabW3" type="button" class="tab" role="tab" data-tab="w3" aria-selected="true" aria-controls="viewW3">คลัง W3</button>
-      <button id="tabEw3" type="button" class="tab" role="tab" data-tab="ew3" aria-selected="false" aria-controls="viewEw3" tabindex="-1">คลัง EW3 · ของเสีย <span id="tabEw3Count" class="count" hidden>0</span></button>
-    </nav>
-
-    <div id="viewW3" role="tabpanel" aria-labelledby="tabW3">
+    <div id="viewW3" role="tabpanel">
     <section class="summary" aria-label="สรุปภาพรวม">
       <button type="button" class="progress" data-set-filter="unchecked" title="ดูรายการที่ยังไม่เช็ค">
         <span class="t-label">ความคืบหน้าเช็คสต็อก</span>
@@ -803,7 +804,7 @@
     </div><!-- /viewW3 -->
 
     <!-- ===================== คลัง EW3 (ของเสีย) ===================== -->
-    <div id="viewEw3" role="tabpanel" aria-labelledby="tabEw3" hidden>
+    <div id="viewEw3" role="tabpanel" hidden>
       <section class="summary" aria-label="สรุปคลัง EW3">
         <div class="progress static">
           <span class="t-label">ของเสียที่เช็คครบหรือไม่</span>
@@ -1285,6 +1286,7 @@
           const v = key === "ช่วงวันที่" ? checkDateLabel(state.checkedRaw, pick(key)) : pick(key);
           if (v) parts.push(`<span>${label} <b>${esc(v)}</b></span>`);
         });
+        if (bplus.W3 && bplus.W3.asOf) parts.push(`<span>สต็อก Bplus ณ <b>${esc(bplus.W3.asOf)}</b></span>`);
       } else {
         parts.push("<span>กำลังรอข้อมูลจากชีท W3</span>");
       }
@@ -1611,7 +1613,125 @@
         store.set("sx.data.ew3", raw); store.set("sx.data.ew3Name", name);
         store.remove("sx.data.ew3Unchecked"); store.remove("sx.data.ew3UncheckedName");
       }
+      buildUnchecked(tab);   // เทียบกับสต็อก Bplus ใหม่ทุกครั้งที่ข้อมูลเช็คเปลี่ยน
       return rows.length;
+    }
+
+    /* =====================================================================
+       สินค้าที่ยังไม่ได้เช็ค = รายการสต็อกจาก Bplus (ชีท "วาง bplus 3.1" = W3, ชีท "Other" = EW3)
+       ที่ไม่อยู่ในไฟล์เช็คสต็อก จับคู่ด้วยบาร์โค้ด หรือชื่อสินค้า (บาร์โค้ดแฮนด์เฮลด์บางตัวเป็นรหัสลัง)
+       แล้วใส่เป็นแถว "ยังไม่เช็ค" ในโครงเดิมของแอป (กรอง/เรียง/สรุปเดิมใช้ได้เลย)
+       ===================================================================== */
+    const BPLUS = {
+      id: "1YzG2lrMBZmYW9cAhsbYYvCSnWU339z6eXyWO2AdOLPA",
+      tabs: { W3: { gid: "1029181344" }, EW3: { gid: "392166380" } },
+      published: {}
+    };
+    const bplus = { W3: store.get("sx.bplus.W3", null), EW3: store.get("sx.bplus.EW3", null) };
+    const bplusLast = { W3: null, EW3: null };
+    const bplusInfo = { errs: {}, diag: {} };
+    const BPLUS_ERR = {
+      "not-shared": "ชีท Bplus ยังไม่เปิดแชร์แบบ “ทุกคนที่มีลิงก์ (ผู้ดู)”",
+      "bad-format": "แท็บ Bplus ไม่ใช่รายงานสินค้าคงเหลือ",
+      "wrong-wh": "แท็บ Bplus ไม่ใช่คลังนี้",
+      "empty-tab": "ไม่พบรายการสินค้าในแท็บ Bplus",
+      "network": "เชื่อมต่อชีท Bplus ไม่ได้"
+    };
+    const normName = (v) => safeStr(v).replace(/\s+/g, "").toLowerCase();
+    const bq = (v) => { const n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return Number.isFinite(n) ? n : 0; };
+
+    function parseBplus(tab, text) {
+      const aoa = parseCsv(text);
+      let asOf = "", loc = "", hasHdr = false; const items = [];
+      aoa.forEach((r) => {
+        if (!r) return;
+        r.forEach((c) => {
+          const t = safeStr(c); if (!t) return;
+          if (!loc) { const m = t.match(/ตำแหน่งเก็บสินค้า\s*:\s*(\S+)/); if (m) loc = m[1]; }
+          if (!asOf) { const m = t.match(/คงเหลือ ณ วันที่\s*(\d{1,2}\/\d{1,2}\/\d{4})/); if (m) asOf = m[1]; }
+        });
+        const a = safeStr(r[0]), name = safeStr(r[5]);
+        if (a === "รหัสสินค้า" && name === "ชื่อสินค้า") { hasHdr = true; return; }
+        const m = safeStr(r[9]).match(/x\s*(\d+)\s*\(/i);
+        if (a && name && m) items.push({ code: a, name, pack: Number(m[1]) || 1, main: bq(r[11]), sub: bq(r[13]) });
+      });
+      if (!hasHdr) throw new Error("bad-format");
+      if (loc && loc.toUpperCase() !== tab) throw new Error("wrong-wh");
+      return { items, asOf };
+    }
+
+    /* ใช้ลิงก์ export เท่านั้น (gviz เดาชนิดคอลัมน์แล้วทำให้ตัวเลขปนขีด "-" หายได้) */
+    async function fetchBplus(tab) {
+      const base = `https://docs.google.com/spreadsheets/d/${BPLUS.id}`, attempts = [];
+      const cands = [];
+      if (BPLUS.published[tab]) cands.push(["published", BPLUS.published[tab]]);
+      cands.push(["export", `${base}/export?format=csv&gid=${BPLUS.tabs[tab].gid}`]);
+      let lastErr = null;
+      for (const [via, u] of cands) {
+        const at = { via }; attempts.push(at);
+        try {
+          const res = await fetch(u, { cache: "no-store" }); at.status = res.status;
+          if (!res.ok) { at.err = "http"; lastErr = new Error(res.status === 401 || res.status === 403 || res.status === 404 ? "not-shared" : "network"); continue; }
+          const text = await res.text();
+          if (/^\s*</.test(text)) { at.err = "html"; lastErr = new Error("not-shared"); continue; }
+          let parsed;
+          try { parsed = parseBplus(tab, text); } catch (e) { at.err = e.message; lastErr = e; continue; }
+          at.items = parsed.items.length;
+          if (!parsed.items.length) { lastErr = new Error("empty-tab"); continue; }
+          bplusInfo.diag[tab] = { via, attempts, items: parsed.items.length, asOf: parsed.asOf };
+          return { text, parsed };
+        } catch (e) { at.err = "network"; lastErr = lastErr && lastErr.message === "not-shared" ? lastErr : new Error("network"); }
+      }
+      bplusInfo.diag[tab] = { via: "-", attempts, items: 0, asOf: "" };
+      throw lastErr || new Error("network");
+    }
+
+    const fmtBplusQty = (x) => x.main && x.sub ? `${x.main} CS ${x.sub} EA` : x.main ? `${x.main} CS` : `${x.sub} EA`;
+
+    /* สร้างแถว "ยังไม่เช็ค" ของคลังนั้น คืนจำนวนแถว (0 ถ้ายังไม่มี Bplus หรือยังไม่มีข้อมูลเช็ค) */
+    function buildUnchecked(tab) {
+      const isW = tab === "W3", b = bplus[tab], raw = isW ? state.checkedRaw : ew.raw;
+      let out = null;
+      if (b && b.items && raw && raw.rows && raw.rows.length) {
+        const hs = (raw.headers || []).map(safeStr);
+        let iB = hs.indexOf("รหัส/บาร์โค้ด"); if (iB < 0) iB = hs.indexOf("บาร์โค้ด"); if (iB < 0) iB = 1;
+        let iP = hs.indexOf("สินค้า"); if (iP < 0) iP = 0;
+        const codes = new Set(), names = new Set();
+        raw.rows.forEach((r) => { const c = safeStr(r[iB]); if (c) codes.add(c); const n = normName(r[iP]); if (n) names.add(n); });
+        const H = ["สินค้า", "รหัส/บาร์โค้ด", "Vendor", "คลัง", "Lot", "วันหมดอายุ", "เหลือ (วัน)", "นับ Lot นี้", "นับ Lot นี้ (ชิ้น)", "สต็อก", "นับรวม", "สถานะ", "สต็อก (ชิ้น)", "นับรวม (ชิ้น)", "ต่าง (ชิ้น)", "วันที่", "ผู้เช็ค"];
+        const at = (n) => H.indexOf(n);
+        const rows = [];
+        b.items.forEach((x) => {
+          if (codes.has(x.code) || names.has(normName(x.name))) return;
+          const pcs = x.main * x.pack + x.sub; if (!pcs) return;
+          const r = new Array(H.length).fill(null);
+          r[at("สินค้า")] = x.name; r[at("รหัส/บาร์โค้ด")] = x.code; r[at("คลัง")] = tab;
+          r[at("สต็อก")] = fmtBplusQty(x); r[at("สต็อก (ชิ้น)")] = String(pcs); r[at("สถานะ")] = "ยังไม่เช็ค";
+          rows.push(r);
+        });
+        out = { headers: H, rows, meta: {}, bplus: true };
+      }
+      if (isW) { state.uncheckedRaw = out; state.uncheckedMeta = {}; state.uncheckedFileName = out ? "Bplus · W3" : ""; }
+      else { ew.uncheckedRaw = out; ew.uncheckedMeta = {}; ew.uncheckedFileName = out ? "Bplus · EW3" : ""; }
+      return out ? out.rows.length : 0;
+    }
+
+    /* ดึงสต็อก Bplus ทั้งสองแท็บ คืนรายชื่อแท็บที่ข้อมูลเปลี่ยน (ล้มเหลวไม่กระทบข้อมูลเช็คสต็อกหลัก) */
+    async function syncBplus() {
+      const tabs = ["W3", "EW3"], changed = {};
+      const res = await Promise.allSettled(tabs.map((t) => fetchBplus(t)));
+      res.forEach((r, i) => {
+        const tab = tabs[i];
+        if (r.status === "fulfilled") {
+          delete bplusInfo.errs[tab];
+          if (bplusLast[tab] !== r.value.text) {
+            bplus[tab] = { items: r.value.parsed.items, asOf: r.value.parsed.asOf, at: Date.now() };
+            bplusLast[tab] = r.value.text; changed[tab] = true;
+            store.set("sx.bplus." + tab, bplus[tab]);
+          }
+        } else bplusInfo.errs[tab] = BPLUS_ERR[r.reason && r.reason.message] || "อ่านไม่ได้";
+      });
+      return changed;
     }
 
     const SHEET_ERR = {
@@ -1630,6 +1750,9 @@
       else if (sheetInfo.error) el.innerHTML = `⚠ ${esc(sheetInfo.error)}${hasData ? " · แสดงข้อมูลที่เก็บไว้ล่าสุด" : ""}`;
       else if (sheetInfo.at) el.innerHTML = `ดึงจาก Google Sheets · อัปเดตล่าสุด <b>${hhmm(sheetInfo.at)} น.</b>`;
       else el.textContent = "";
+      const bl = [...new Set(Object.values(bplusInfo.errs))];
+      if (bl.length && !sheetInfo.busy) { el.classList.add("err"); el.innerHTML += `${el.innerHTML ? " · " : ""}⚠ ตรวจสินค้ายังไม่เช็คไม่ได้ (${esc(bl.join(" · "))})`; }
+      el.title = el.textContent;
     }
 
     const cloudSettled = () => new Promise((res) => { const t0 = Date.now(); (function w() { if (window.__cloudSettled || Date.now() - t0 > 4000) res(); else setTimeout(w, 150); })(); });
@@ -1645,6 +1768,7 @@
       if (sheetInfo.busy) return;
       sheetInfo.busy = true; $("btnSync").classList.add("busy"); renderSyncLine();
       const tabs = ["W3", "EW3"];
+      const bpP = syncBplus().catch(() => ({}));
       const res = await Promise.allSettled(tabs.map((t) => fetchSheetCsv(t)));
       const changed = {}, errs = [];
       res.forEach((r, i) => {
@@ -1656,8 +1780,11 @@
           }
         } else errs.push(`${tab}: ${SHEET_ERR[r.reason && r.reason.message] || "อ่านไม่ได้"}`);
       });
-      if (changed.W3) { state.page = 1; renderAll(); }
-      if (changed.EW3) { ew.page = 1; ewRenderAll(); }
+      const bpChanged = await bpP;
+      if (bpChanged.W3) { buildUnchecked("W3"); changed.W3b = true; }
+      if (bpChanged.EW3) { buildUnchecked("EW3"); changed.EW3b = true; }
+      if (changed.W3 || changed.W3b) { if (changed.W3) state.page = 1; renderAll(); }
+      if (changed.EW3 || changed.EW3b) { if (changed.EW3) ew.page = 1; ewRenderAll(); }
       sheetInfo.busy = false; $("btnSync").classList.remove("busy");
       sheetInfo.error = errs.length ? errs.join(" · ") : "";
       if (errs.length < tabs.length) sheetInfo.at = Date.now();
@@ -1665,7 +1792,8 @@
       // บันทึกประวัติรอบเช็ค (ทำเฉพาะเครื่องเจ้าของ / โหมดไม่ออนไลน์)
       if (changed.W3 || changed.EW3) { await cloudSettled(); flushHistory(); }
       if (opts.manual) {
-        const cnt = `W3 ${state.rows.length} แถว · EW3 ${ew.rows.length} แถว`;
+        const nu = (st) => st.uncheckedRaw && st.uncheckedRaw.rows ? st.uncheckedRaw.rows.length : 0;
+        const cnt = `W3 ${state.rows.length - nu(state)} แถว · EW3 ${ew.rows.length - nu(ew)} แถว` + (bplus.W3 || bplus.EW3 ? ` · ยังไม่เช็ค W3 ${nu(state)} · EW3 ${nu(ew)}` : "");
         showToast(errs.length ? `อัปเดตไม่สำเร็จ: ${sheetInfo.error}` : (changed.W3 || changed.EW3) ? `อัปเดตข้อมูลจากชีทแล้ว (${cnt})` : `ข้อมูลในชีทยังเหมือนเดิม (${cnt})`);
       }
     }
@@ -1678,6 +1806,13 @@
         if (!d) { lines.push(`${tab}: ยังไม่ได้ดึง`); return; }
         lines.push(`${tab}: ${d.accepted ? "✅ ใช้ " + d.via : "❌ ไม่สำเร็จ"} · ${d.total} → ${d.accepted} แถว · ${d.cols} คอลัมน์`);
         d.attempts.forEach((a) => lines.push(`   - ${a.via}: ${a.err ? "ล้มเหลว (" + a.err + (a.status ? " " + a.status : "") + ")" : "ได้ " + a.total + " → " + a.accepted + " แถว"}`));
+      });
+      lines.push("", "สต็อก Bplus (ใช้หาสินค้าที่ยังไม่ได้เช็ค)");
+      ["W3", "EW3"].forEach((tab) => {
+        const d = bplusInfo.diag[tab];
+        if (!d) { lines.push(`${tab}: ${bplus[tab] ? "ใช้ข้อมูลที่เก็บไว้ " + bplus[tab].items.length + " รายการ" : "ยังไม่ได้ดึง"}`); return; }
+        lines.push(`${tab}: ${d.items ? "✅ ใช้ " + d.via : "❌ ไม่สำเร็จ"} · ${d.items} รายการ${d.asOf ? " · ณ " + d.asOf : ""}`);
+        d.attempts.forEach((a) => lines.push(`   - ${a.via}: ${a.err ? "ล้มเหลว (" + a.err + (a.status ? " " + a.status : "") + ")" : "ได้ " + a.items + " รายการ"}`));
       });
       lines.push("", `แถวที่แสดงอยู่ตอนนี้: W3 ${state.rows.length} · EW3 ${ew.rows.length}`, `ชื่อชีท: ${SHEET.id.slice(0, 8)}…`);
       $("diagText").textContent = lines.join("\n");
@@ -1932,10 +2067,8 @@
       const nChecked = ew.raw && ew.raw.rows ? ew.raw.rows.length : 0;
       const nUnc = ew.uncheckedRaw && ew.uncheckedRaw.rows ? ew.uncheckedRaw.rows.length : 0;
       const n = nChecked + nUnc;
-      const cnt = $("tabEw3Count");
       const skus = new Set(ew.rows.map(ewKey)).size;
-      cnt.textContent = skus.toLocaleString();
-      cnt.hidden = skus === 0;
+      $("whSelect").options[1].textContent = "คลัง EW3 · ของเสีย" + (skus ? ` (${skus.toLocaleString()})` : "");
 
       if (activeTab !== "ew3") return;
       const parts = [];
@@ -1948,6 +2081,7 @@
         if (dt) parts.push(`<span>วันที่ <b>${esc(dt)}</b></span>`);
         const who = pick("ผู้เช็ค");
         if (who) parts.push(`<span>ผู้เช็ค <b>${esc(who)}</b></span>`);
+        if (bplus.EW3 && bplus.EW3.asOf) parts.push(`<span>สต็อก Bplus ณ <b>${esc(bplus.EW3.asOf)}</b></span>`);
       } else {
         parts.push("<span>กำลังรอข้อมูลจากชีท EW3</span>");
       }
@@ -2214,10 +2348,10 @@
       const isEw = activeTab === "ew3";
       $("viewW3").hidden = isEw;
       $("viewEw3").hidden = !isEw;
-      [["tabW3", !isEw], ["tabEw3", isEw]].forEach(([id, on]) => { $(id).setAttribute("aria-selected", on ? "true" : "false"); $(id).tabIndex = on ? 0 : -1; });
-      $("pageTitle").textContent = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คสต็อก & วันหมดอายุ";
+      $("whSelect").value = activeTab; $("whSelect").classList.toggle("ew", isEw);
+      $("pageTitle").textContent = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คคลัง W3";
       $("w3Settings").hidden = isEw;
-      document.title = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คสต็อก & วันหมดอายุ (Stock Expiry Summary)";
+      document.title = isEw ? "สรุปการเช็คคลัง EW3 (ของเสีย)" : "สรุปการเช็คคลัง W3 (Stock Expiry)";
       closeMenus();
       renderMeta(); ewRenderMeta();
       store.set("sx.tab", activeTab);
@@ -2503,7 +2637,7 @@
     }
 
     function wireEw() {
-      document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+      $("whSelect").addEventListener("change", (e) => setTab(e.target.value));
       document.querySelectorAll(".sn-item").forEach((b) => b.addEventListener("click", () => setPage(b.dataset.page)));
       wireReport(); rptRender();
       window.addEventListener("hashchange", () => {   // พิมพ์/กดลิงก์ #report #order #ew3 แล้วไปหน้านั้นให้
@@ -2691,6 +2825,7 @@
       state.uncheckedMeta = state.uncheckedRaw?.meta || {};
       state.checkedFileName = store.get("sx.data.checkedName", "");
       state.uncheckedFileName = store.get("sx.data.uncheckedName", "");
+      buildUnchecked("W3"); buildUnchecked("EW3");
       if (!state.checkedRaw && !state.uncheckedRaw) {
         // ไม่มีข้อมูลที่เก็บไว้ ให้เริ่มหน้าเปล่าเพื่อรอข้อมูลจากชีทเอง
         renderAll();

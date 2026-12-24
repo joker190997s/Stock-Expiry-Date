@@ -20,7 +20,7 @@ const keyOf = (id) => KEYS.find((k) => docId(k) === id);
 
   /* ---------- UI ---------- */
   const style = document.createElement("style");
-  style.textContent = `#cloudPill{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;font:600 12px 'Anuphan',sans-serif;vertical-align:middle;background:rgba(14,107,104,.12);color:#0e6b68;white-space:nowrap}
+  style.textContent = `#cloudPill{display:block;width:fit-content;margin:4px 0 0;padding:2px 10px;border-radius:999px;font:600 12px 'Anuphan',sans-serif;vertical-align:middle;background:rgba(14,107,104,.12);color:#0e6b68;white-space:nowrap}
   #cloudPill.off{background:rgba(180,120,20,.14);color:#8a5a00}#cloudPill.own{background:rgba(35,132,91,.16);color:#16684a}
   #cloudBox{padding:6px 4px 8px}#cloudBox small{display:block;opacity:.75;margin:2px 0 6px;line-height:1.45}`;
   document.head.appendChild(style);
